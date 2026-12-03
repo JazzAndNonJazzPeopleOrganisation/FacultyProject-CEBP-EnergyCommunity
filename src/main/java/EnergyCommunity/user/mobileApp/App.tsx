@@ -10,7 +10,7 @@ import { DarkColorScheme, LightColorScheme } from './src/ui/theme/Theme';
  * Set USE_MOCK = false to connect to the Spring Boot backend (CoreEnergyApplication).
  * Set USE_MOCK = true for offline fake data.
  */
-const USE_MOCK = false;
+const USE_MOCK = true;
 
 export default function App() {
   const container = useMemo(

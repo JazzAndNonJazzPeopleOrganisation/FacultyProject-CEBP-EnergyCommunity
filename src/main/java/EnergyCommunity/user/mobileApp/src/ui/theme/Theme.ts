@@ -1,4 +1,11 @@
-import { Pink40, Pink80, Purple40, Purple80, PurpleGrey40, PurpleGrey80 } from './Color';
+import {
+  Amber40,
+  Amber80,
+  Emerald40,
+  Emerald80,
+  Slate40,
+  Slate80,
+} from './Color';
 
 export interface ColorScheme {
   primary: string;
@@ -15,29 +22,29 @@ export interface ColorScheme {
 }
 
 export const LightColorScheme: ColorScheme = {
-  primary: Purple40,
+  primary: Emerald40,
   onPrimary: '#FFFFFF',
-  secondary: PurpleGrey40,
-  tertiary: Pink40,
-  background: '#FFFBFE',
+  secondary: Slate40,
+  tertiary: Amber40,
+  background: '#F8FAFC',
   surface: '#FFFFFF',
-  surfaceVariant: '#F3EDF7',
-  onBackground: '#1C1B1F',
-  onSurface: '#1C1B1F',
-  outline: '#79747E',
-  error: '#B3261E',
+  surfaceVariant: '#ECFDF5',
+  onBackground: '#0F172A',
+  onSurface: '#0F172A',
+  outline: '#CBD5E1',
+  error: '#DC2626',
 };
 
 export const DarkColorScheme: ColorScheme = {
-  primary: Purple80,
-  onPrimary: '#381E72',
-  secondary: PurpleGrey80,
-  tertiary: Pink80,
-  background: '#1C1B1F',
-  surface: '#2B2930',
-  surfaceVariant: '#49454F',
-  onBackground: '#E6E1E5',
-  onSurface: '#E6E1E5',
-  outline: '#938F99',
-  error: '#F2B8B5',
+  primary: Emerald80,
+  onPrimary: '#064E3B',
+  secondary: Slate80,
+  tertiary: Amber80,
+  background: '#0F172A',
+  surface: '#1E293B',
+  surfaceVariant: '#064E3B',
+  onBackground: '#F8FAFC',
+  onSurface: '#F8FAFC',
+  outline: '#475569',
+  error: '#F87171',
 };

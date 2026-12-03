@@ -81,6 +81,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ state, onLogin }) => {
           <Text style={[styles.buttonText, { color: colorScheme.onPrimary }]}>Login</Text>
         )}
       </TouchableOpacity>
+
+      <View style={styles.spacer16} />
+      <TouchableOpacity
+        onPress={() => {
+          setEmail('user@test.com');
+          setPassword('demo123');
+          onLogin('user@test.com', 'demo123');
+        }}
+        disabled={state.loading}
+        style={[
+          styles.demoButton,
+          {
+            borderColor: colorScheme.outline,
+            backgroundColor: colorScheme.surfaceVariant,
+          },
+        ]}
+      >
+        <Text style={{ color: colorScheme.primary, fontWeight: '600', fontSize: 13 }}>
+          Quick Login Demo (user@test.com)
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -119,5 +140,13 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  demoButton: {
+    width: '100%',
+    borderRadius: 24,
+    paddingVertical: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

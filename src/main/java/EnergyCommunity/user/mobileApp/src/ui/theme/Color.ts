@@ -1,7 +1,8 @@
-export const Purple80 = '#D0BCFF';
-export const PurpleGrey80 = '#CCC2DC';
-export const Pink80 = '#EFB8C8';
+// Energy Community palette: Emerald & Slate
+export const Emerald80 = '#6EE7B7';
+export const Slate80 = '#CBD5E1';
+export const Amber80 = '#FCD34D';
 
-export const Purple40 = '#6650A4';
-export const PurpleGrey40 = '#625B71';
-export const Pink40 = '#7D5260';
+export const Emerald40 = '#059669';
+export const Slate40 = '#475569';
+export const Amber40 = '#D97706';
