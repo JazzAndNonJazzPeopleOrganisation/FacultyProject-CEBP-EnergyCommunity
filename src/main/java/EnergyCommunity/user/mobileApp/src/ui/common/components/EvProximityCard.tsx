@@ -1,8 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ProximityEvent } from '../../../domain/model/Models';
 import { ProximitySnapshot } from '../../../geolocation/Geolocation';
-import { DarkColorScheme, LightColorScheme } from '../../theme/Theme';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { Typography } from '../../theme/Type';
 
 export interface EvProximityCardProps {
@@ -24,7 +24,7 @@ export const EvProximityCard: React.FC<EvProximityCardProps> = ({
   onSimulateLeaving,
   onToggleRouteSimulation,
 }) => {
-  const colorScheme = useColorScheme() === 'dark' ? DarkColorScheme : LightColorScheme;
+  const { colorScheme } = useAppTheme();
   const isApproaching =
     snapshot?.isInsideGeofence ?? evApproachingBackendFlag ?? false;
 

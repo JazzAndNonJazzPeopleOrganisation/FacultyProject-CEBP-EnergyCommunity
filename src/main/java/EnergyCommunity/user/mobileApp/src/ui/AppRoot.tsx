@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ThemeProvider, useAppTheme } from './theme/ThemeContext';
 import { AppContainer } from '../di/AppContainer';
 import { UserRole } from '../domain/model/Models';
 import { ViewModelFactory } from './ViewModelFactory';
 import { AdminHousesScreen } from './admin/houses/AdminHousesScreen';
 import { useAdminHousesViewModel } from './admin/houses/AdminHousesViewModel';
+import { AdminStatsScreen } from './admin/stats/AdminStatsScreen';
 import { AdminUsersScreen } from './admin/users/AdminUsersScreen';
 import { useAdminUsersViewModel } from './admin/users/AdminUsersViewModel';
 import {
@@ -21,6 +23,7 @@ import { UserHomeScreen } from './user/home/UserHomeScreen';
 import { useUserHomeViewModel } from './user/home/UserHomeViewModel';
 import { ProposalsScreen } from './user/proposals/ProposalsScreen';
 import { useProposalsViewModel } from './user/proposals/ProposalsViewModel';
+import { ProfileScreen } from './user/profile/ProfileScreen';
 import { SettingsScreen } from './user/settings/SettingsScreen';
 import { useSettingsViewModel } from './user/settings/SettingsViewModel';
 
@@ -28,7 +31,14 @@ export interface AppRootProps {
   container: AppContainer;
 }
 
-export const AppRoot: React.FC<AppRootProps> = ({ container }) => {
+export const AppRoot: React.FC<AppRootProps> = ({ container }) => (
+  <ThemeProvider>
+    <AppRootContent container={container} />
+  </ThemeProvider>
+);
+
+const AppRootContent: React.FC<AppRootProps> = ({ container }) => {
+  const { isDark, toggleTheme } = useAppTheme();
   const [activeTab, setActiveTab] = useState<UserTabKey>('home');
   const [adminTab, setAdminTab] = useState<AdminTabKey>('users');
 
@@ -56,8 +66,9 @@ export const AppRoot: React.FC<AppRootProps> = ({ container }) => {
 
   if (isAdmin) {
     const adminTabs: BottomTabItem<AdminTabKey>[] = [
-      { key: 'users', label: 'Utilizatori' },
-      { key: 'houses', label: 'Case & Simulare' },
+      { key: 'users', label: 'Users' },
+      { key: 'houses', label: 'Houses' },
+      { key: 'stats', label: 'Stats' },
     ];
 
     return (
@@ -71,13 +82,23 @@ export const AppRoot: React.FC<AppRootProps> = ({ container }) => {
               onDeleteUser={adminUsersVm.onDeleteUser}
               onLogout={onLogout}
             />
-          ) : (
+          ) : adminTab === 'houses' ? (
             <AdminHousesScreen
               state={adminHousesVm.state}
+              users={adminUsersVm.state.users}
               onRefresh={adminHousesVm.onRefresh}
               onCreateHouse={adminHousesVm.onCreateHouse}
               onDeleteHouse={adminHousesVm.onDeleteHouse}
-              onToggleSimulation={adminHousesVm.onToggleSimulation}
+              onLogout={onLogout}
+            />
+          ) : (
+            <AdminStatsScreen
+              users={adminUsersVm.state.users}
+              houses={adminHousesVm.state.houses}
+              onRefresh={() => {
+                adminUsersVm.onRefresh();
+                adminHousesVm.onRefresh();
+              }}
               onLogout={onLogout}
             />
           )}
@@ -86,20 +107,22 @@ export const AppRoot: React.FC<AppRootProps> = ({ container }) => {
           tabs={adminTabs}
           activeTab={adminTab}
           onSelectTab={setAdminTab}
+          isDark={isDark}
         />
       </View>
     );
   }
 
   const tabs: BottomTabItem<UserTabKey>[] = [
-    { key: 'home', label: 'Acasa & GPS' },
-    { key: 'forecast', label: 'Prognoza 24h' },
+    { key: 'forecast', label: 'Prognoză 24h' },
     {
       key: 'proposals',
       label: 'Propuneri AI',
       badgeCount: proposalsVm.state.proposals.length,
     },
+    { key: 'home', label: 'Acasă & GPS' },
     { key: 'settings', label: 'Hardware' },
+    { key: 'profile', label: 'Profil' },
   ];
 
   return (
@@ -145,12 +168,22 @@ export const AppRoot: React.FC<AppRootProps> = ({ container }) => {
             onLogout={onLogout}
           />
         ) : null}
+
+        {activeTab === 'profile' ? (
+          <ProfileScreen
+            user={user}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+            onLogout={onLogout}
+          />
+        ) : null}
       </View>
 
       <BottomTabBar<UserTabKey>
         tabs={tabs}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        isDark={isDark}
       />
     </View>
   );

@@ -7,13 +7,14 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
-import { DarkColorScheme, LightColorScheme } from '../../theme/Theme';
+import { User } from '../../../domain/model/Models';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { AdminHousesUiState } from './AdminHousesViewModel';
 
 export interface AdminHousesScreenProps {
   state: AdminHousesUiState;
+  users?: User[];
   onRefresh: () => void;
   onCreateHouse: (
     name: string,
@@ -23,35 +24,70 @@ export interface AdminHousesScreenProps {
     longitude: number,
   ) => void;
   onDeleteHouse: (houseId: string) => void;
-  onToggleSimulation: () => void;
+  onToggleSimulation?: () => void;
   onLogout: () => void;
 }
 
 export const AdminHousesScreen: React.FC<AdminHousesScreenProps> = ({
   state,
+  users = [],
   onRefresh,
   onCreateHouse,
   onDeleteHouse,
-  onToggleSimulation,
   onLogout,
 }) => {
-  const colorScheme = useColorScheme() === 'dark' ? DarkColorScheme : LightColorScheme;
+  const { colorScheme } = useAppTheme();
+  const [showForm, setShowForm] = useState(false);
+  const [editingHouseId, setEditingHouseId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [ownerId, setOwnerId] = useState('1');
-  const [lat, setLat] = useState('45.7489');
-  const [lon, setLon] = useState('21.2087');
+  const [isGeocoding, setIsGeocoding] = useState(false);
 
-  const handleCreate = () => {
-    if (!name.trim() || !address.trim()) return;
-    const parsedLat = Number.parseFloat(lat) || 45.7489;
-    const parsedLon = Number.parseFloat(lon) || 21.2087;
-    onCreateHouse(name, address, ownerId, parsedLat, parsedLon);
+  const resetForm = () => {
     setName('');
     setAddress('');
+    setOwnerId(users[0]?.id ?? '1');
+    setEditingHouseId(null);
+    setShowForm(false);
   };
 
-  const simRunning = state.simulation?.running ?? false;
+  const geocodeAddress = async (addr: string): Promise<{ lat: number; lon: number }> => {
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(addr)}`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'EnergyCommunityMobileApp/1.0' },
+      });
+      const data = (await res.json()) as Array<{ lat: string; lon: string }>;
+      if (data.length > 0) {
+        const parsedLat = Number.parseFloat(data[0].lat);
+        const parsedLon = Number.parseFloat(data[0].lon);
+        if (!Number.isNaN(parsedLat) && !Number.isNaN(parsedLon)) {
+          return { lat: parsedLat, lon: parsedLon };
+        }
+      }
+    } catch {
+      // Fallback to default coordinates when offline or geocoding fails
+    }
+    return { lat: 45.7489, lon: 21.2087 };
+  };
+
+  const handleSave = async () => {
+    if (!name.trim() || !address.trim()) return;
+    setIsGeocoding(true);
+    const coords = await geocodeAddress(address.trim());
+    setIsGeocoding(false);
+    if (editingHouseId != null) {
+      onDeleteHouse(editingHouseId);
+    }
+    onCreateHouse(name.trim(), address.trim(), ownerId.trim() || '1', coords.lat, coords.lon);
+    resetForm();
+  };
+
+  const getOwnerLabel = (id: string) => {
+    const found = users.find((u) => u.id === id);
+    return found ? `${found.name} (#${id})` : `Owner #${id}`;
+  };
 
   return (
     <ScrollView
@@ -61,17 +97,17 @@ export const AdminHousesScreen: React.FC<AdminHousesScreenProps> = ({
       <View style={styles.headerRow}>
         <View>
           <Text style={[styles.title, { color: colorScheme.onBackground }]}>
-            Admin: Case & Simulare
+            Admin: Houses
           </Text>
           <Text style={[styles.subtitle, { color: colorScheme.secondary }]}>
-            Configurare case si motor telemetrie
+            Manage community houses & owners
           </Text>
         </View>
         <TouchableOpacity
           onPress={onLogout}
           style={[styles.logoutButton, { borderColor: colorScheme.outline }]}
         >
-          <Text style={[styles.logoutText, { color: colorScheme.error }]}>Iesire</Text>
+          <Text style={[styles.logoutText, { color: colorScheme.error }]}>Log Out</Text>
         </TouchableOpacity>
       </View>
 
@@ -81,156 +117,12 @@ export const AdminHousesScreen: React.FC<AdminHousesScreenProps> = ({
         </View>
       ) : null}
 
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colorScheme.surface, borderColor: colorScheme.outline },
-        ]}
-      >
-        <View style={styles.simHeader}>
-          <Text style={[styles.cardTitle, { color: colorScheme.onSurface }]}>
-            Simulare Telemetrie
-          </Text>
-          <View
-            style={[
-              styles.statusPill,
-              {
-                backgroundColor: simRunning ? colorScheme.primary : colorScheme.surfaceVariant,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: simRunning ? colorScheme.onPrimary : colorScheme.secondary,
-                fontSize: 11,
-                fontWeight: '700',
-              }}
-            >
-              {simRunning ? 'PORNITA' : 'OPRITA'}
-            </Text>
-          </View>
-        </View>
-        <Text style={[styles.simDesc, { color: colorScheme.secondary }]}>
-          Controleaza generatorul de date telemetrice (consum, productie solara, nivel baterie) pentru toate casele.
-        </Text>
-        <TouchableOpacity
-          onPress={onToggleSimulation}
-          disabled={state.isSubmitting}
-          style={[
-            styles.primaryButton,
-            {
-              backgroundColor: simRunning ? colorScheme.error : colorScheme.primary,
-            },
-          ]}
-        >
-          <Text style={[styles.primaryButtonText, { color: colorScheme.onPrimary }]}>
-            {simRunning ? 'Opreste simularea' : 'Porneste simularea (5s)'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colorScheme.surface, borderColor: colorScheme.outline },
-        ]}
-      >
-        <Text style={[styles.cardTitle, { color: colorScheme.onSurface }]}>
-          Adauga casa noua
-        </Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="Nume casa (ex: Casa Solar Timisoara)"
-          placeholderTextColor={colorScheme.outline}
-          style={[
-            styles.input,
-            { color: colorScheme.onSurface, borderColor: colorScheme.outline },
-          ]}
-        />
-        <TextInput
-          value={address}
-          onChangeText={setAddress}
-          placeholder="Adresa (ex: Str. Lalelelor 12)"
-          placeholderTextColor={colorScheme.outline}
-          style={[
-            styles.input,
-            { color: colorScheme.onSurface, borderColor: colorScheme.outline },
-          ]}
-        />
-        <View style={styles.rowInputs}>
-          <TextInput
-            value={ownerId}
-            onChangeText={setOwnerId}
-            placeholder="Owner ID"
-            placeholderTextColor={colorScheme.outline}
-            keyboardType="numeric"
-            style={[
-              styles.input,
-              styles.halfInput,
-              { color: colorScheme.onSurface, borderColor: colorScheme.outline },
-            ]}
-          />
-          <TextInput
-            value={lat}
-            onChangeText={setLat}
-            placeholder="Latitudine"
-            placeholderTextColor={colorScheme.outline}
-            keyboardType="numeric"
-            style={[
-              styles.input,
-              styles.halfInput,
-              { color: colorScheme.onSurface, borderColor: colorScheme.outline },
-            ]}
-          />
-          <TextInput
-            value={lon}
-            onChangeText={setLon}
-            placeholder="Longitudine"
-            placeholderTextColor={colorScheme.outline}
-            keyboardType="numeric"
-            style={[
-              styles.input,
-              styles.halfInput,
-              { color: colorScheme.onSurface, borderColor: colorScheme.outline },
-            ]}
-          />
-        </View>
-        <TouchableOpacity
-          onPress={handleCreate}
-          disabled={state.isSubmitting || !name.trim() || !address.trim()}
-          style={[
-            styles.primaryButton,
-            {
-              backgroundColor:
-                state.isSubmitting || !name.trim() || !address.trim()
-                  ? colorScheme.surfaceVariant
-                  : colorScheme.primary,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.primaryButtonText,
-              {
-                color:
-                  state.isSubmitting || !name.trim() || !address.trim()
-                    ? colorScheme.outline
-                    : colorScheme.onPrimary,
-              },
-            ]}
-          >
-            {state.isSubmitting ? 'Se salveaza...' : 'Creeaza casa'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       <View style={styles.listHeader}>
         <Text style={[styles.sectionTitle, { color: colorScheme.onBackground }]}>
-          Case inregistrate ({state.houses.length})
+          Registered Houses ({state.houses.length})
         </Text>
         <TouchableOpacity onPress={onRefresh}>
-          <Text style={{ color: colorScheme.primary, fontWeight: '600' }}>Reincarca</Text>
+          <Text style={{ color: colorScheme.primary, fontWeight: '600' }}>Refresh</Text>
         </TouchableOpacity>
       </View>
 
@@ -245,28 +137,192 @@ export const AdminHousesScreen: React.FC<AdminHousesScreenProps> = ({
               { backgroundColor: colorScheme.surface, borderColor: colorScheme.outline },
             ]}
           >
-            <View style={styles.houseInfo}>
+            <View style={styles.houseHeader}>
               <Text style={[styles.houseName, { color: colorScheme.onSurface }]}>
-                {h.name || `Casa #${h.houseId}`}
+                {h.name || `House #${h.houseId}`}
               </Text>
-              <Text style={[styles.houseMeta, { color: colorScheme.secondary }]}>
-                {h.address || 'Fara adresa'} • Owner #{h.ownerId}
-              </Text>
-              <Text style={[styles.houseMeta, { color: colorScheme.secondary }]}>
-                GPS: {h.location.latitude.toFixed(4)}, {h.location.longitude.toFixed(4)} •{' '}
-                {h.batteryCapacityKwh} kWh • {h.solarPanelCount} panouri
-              </Text>
+              <View style={styles.rowActions}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setEditingHouseId(h.houseId);
+                    setName(h.name || '');
+                    setAddress(h.address || '');
+                    setOwnerId(h.ownerId || '1');
+                    setShowForm(true);
+                  }}
+                  style={[styles.editButton, { borderColor: colorScheme.primary }]}
+                >
+                  <Text style={{ color: colorScheme.primary, fontSize: 12, fontWeight: '600' }}>
+                    Edit
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => onDeleteHouse(h.houseId)}
+                  style={[styles.deleteButton, { borderColor: colorScheme.error }]}
+                >
+                  <Text style={{ color: colorScheme.error, fontSize: 12, fontWeight: '600' }}>
+                    Delete
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
+
+            <Text style={[styles.houseAddress, { color: colorScheme.secondary }]}>
+              {h.address || 'No address'}
+            </Text>
+
+            <View style={styles.metaRow}>
+              <View style={[styles.metaPill, { backgroundColor: colorScheme.surfaceVariant }]}>
+                <Text style={[styles.metaPillText, { color: colorScheme.onSurface }]}>
+                  {getOwnerLabel(h.ownerId)}
+                </Text>
+              </View>
+              <View style={[styles.metaPill, { backgroundColor: colorScheme.surfaceVariant }]}>
+                <Text style={[styles.metaPillText, { color: colorScheme.onSurface }]}>
+                  {h.batteryCapacityKwh} kWh Battery
+                </Text>
+              </View>
+              <View style={[styles.metaPill, { backgroundColor: colorScheme.surfaceVariant }]}>
+                <Text style={[styles.metaPillText, { color: colorScheme.onSurface }]}>
+                  {h.solarPanelCount} Panels
+                </Text>
+              </View>
+            </View>
+          </View>
+        ))
+      )}
+
+      {showForm ? (
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colorScheme.surface, borderColor: colorScheme.outline },
+          ]}
+        >
+          <Text style={[styles.cardTitle, { color: colorScheme.onSurface }]}>
+            {editingHouseId != null ? 'Edit House' : 'Add New House'}
+          </Text>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="House name (e.g. Solar House)"
+            placeholderTextColor={colorScheme.outline}
+            style={[
+              styles.input,
+              { color: colorScheme.onSurface, borderColor: colorScheme.outline },
+            ]}
+          />
+          <TextInput
+            value={address}
+            onChangeText={setAddress}
+            placeholder="Address (e.g. 12 Oak Street)"
+            placeholderTextColor={colorScheme.outline}
+            style={[
+              styles.input,
+              { color: colorScheme.onSurface, borderColor: colorScheme.outline },
+            ]}
+          />
+
+          {users.length > 0 ? (
+            <View style={styles.assignBox}>
+              <Text style={[styles.assignLabel, { color: colorScheme.secondary }]}>
+                Assign to User
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.userChips}>
+                {users.map((u) => {
+                  const selected = ownerId === u.id;
+                  return (
+                    <TouchableOpacity
+                      key={u.id}
+                      onPress={() => setOwnerId(u.id)}
+                      style={[
+                        styles.userChip,
+                        {
+                          backgroundColor: selected
+                            ? colorScheme.primary
+                            : colorScheme.surfaceVariant,
+                          borderColor: selected ? colorScheme.primary : colorScheme.outline,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: selected ? colorScheme.onPrimary : colorScheme.onSurface,
+                          fontSize: 12,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {u.name} (#{u.id})
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : (
+            <TextInput
+              value={ownerId}
+              onChangeText={setOwnerId}
+              placeholder="Owner ID"
+              placeholderTextColor={colorScheme.outline}
+              keyboardType="numeric"
+              style={[
+                styles.input,
+                { color: colorScheme.onSurface, borderColor: colorScheme.outline },
+              ]}
+            />
+          )}
+
+          <View style={styles.formActions}>
             <TouchableOpacity
-              onPress={() => onDeleteHouse(h.houseId)}
-              style={[styles.deleteButton, { borderColor: colorScheme.error }]}
+              onPress={resetForm}
+              style={[styles.cancelButton, { borderColor: colorScheme.outline }]}
             >
-              <Text style={{ color: colorScheme.error, fontSize: 12, fontWeight: '600' }}>
-                Sterge
+              <Text style={{ color: colorScheme.onSurface, fontWeight: '600' }}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSave}
+              disabled={state.isSubmitting || isGeocoding || !name.trim() || !address.trim()}
+              style={[
+                styles.primaryButton,
+                {
+                  flex: 1,
+                  backgroundColor:
+                    state.isSubmitting || isGeocoding || !name.trim() || !address.trim()
+                      ? colorScheme.surfaceVariant
+                      : colorScheme.primary,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.primaryButtonText,
+                  {
+                    color:
+                      state.isSubmitting || isGeocoding || !name.trim() || !address.trim()
+                        ? colorScheme.outline
+                        : colorScheme.onPrimary,
+                  },
+                ]}
+              >
+                {state.isSubmitting || isGeocoding
+                  ? 'Saving...'
+                  : editingHouseId != null
+                    ? 'Update House'
+                    : 'Create House'}
               </Text>
             </TouchableOpacity>
           </View>
-        ))
+        </View>
+      ) : (
+        <TouchableOpacity
+          onPress={() => setShowForm(true)}
+          style={[styles.primaryButton, { backgroundColor: colorScheme.primary }]}
+        >
+          <Text style={[styles.primaryButtonText, { color: colorScheme.onPrimary }]}>
+            Add House
+          </Text>
+        </TouchableOpacity>
       )}
     </ScrollView>
   );
@@ -274,7 +330,7 @@ export const AdminHousesScreen: React.FC<AdminHousesScreenProps> = ({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 16, gap: 14, paddingBottom: 32 },
+  content: { paddingHorizontal: 16, paddingTop: 44, paddingBottom: 32, gap: 14 },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -292,13 +348,6 @@ const styles = StyleSheet.create({
   errorBanner: { padding: 12, borderRadius: 10 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
   cardTitle: { fontSize: 16, fontWeight: '700' },
-  simHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  simDesc: { fontSize: 13, lineHeight: 18 },
   input: {
     borderWidth: 1,
     borderRadius: 10,
@@ -306,38 +355,62 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
   },
+  assignBox: { gap: 6 },
+  assignLabel: { fontSize: 12, fontWeight: '600' },
+  userChips: { gap: 8 },
+  userChip: {
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
   rowInputs: { flexDirection: 'row', gap: 8 },
   halfInput: { flex: 1 },
-  primaryButton: {
+  formActions: { flexDirection: 'row', gap: 8 },
+  cancelButton: {
+    flex: 1,
+    borderWidth: 1,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  primaryButtonText: { fontWeight: '700', fontSize: 14 },
+  primaryButton: { borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  primaryButtonText: { fontSize: 14, fontWeight: '700' },
   listHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 4,
   },
   sectionTitle: { fontSize: 16, fontWeight: '700' },
   loader: { marginVertical: 20 },
   houseCard: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 14,
+    padding: 14,
+    gap: 8,
+  },
+  houseHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
-  houseInfo: { flex: 1, gap: 3 },
-  houseName: { fontSize: 15, fontWeight: '700' },
-  houseMeta: { fontSize: 12 },
+  houseName: { fontSize: 16, fontWeight: '700', flex: 1 },
+  houseAddress: { fontSize: 13 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  metaPill: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  metaPillText: { fontSize: 11, fontWeight: '600' },
+  rowActions: { flexDirection: 'row', gap: 6 },
+  editButton: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
   deleteButton: {
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginLeft: 8,
+    paddingVertical: 5,
   },
 });

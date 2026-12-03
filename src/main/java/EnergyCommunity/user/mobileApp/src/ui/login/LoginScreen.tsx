@@ -6,9 +6,8 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
-import { DarkColorScheme, LightColorScheme } from '../theme/Theme';
+import { useAppTheme } from '../theme/ThemeContext';
 import { Typography } from '../theme/Type';
 import { LoginUiState } from './LoginViewModel';
 
@@ -20,7 +19,7 @@ export interface LoginScreenProps {
 export const LoginScreen: React.FC<LoginScreenProps> = ({ state, onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const colorScheme = useColorScheme() === 'dark' ? DarkColorScheme : LightColorScheme;
+  const { colorScheme } = useAppTheme();
 
   return (
     <View style={[styles.container, { backgroundColor: colorScheme.background }]}>

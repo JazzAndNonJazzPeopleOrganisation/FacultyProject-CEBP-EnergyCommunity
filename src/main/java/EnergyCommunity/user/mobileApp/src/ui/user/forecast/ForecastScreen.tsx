@@ -6,10 +6,9 @@ import {
   Text,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
 import { ForecastPoint } from '../../../domain/model/Models';
-import { DarkColorScheme, LightColorScheme } from '../../theme/Theme';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { Typography } from '../../theme/Type';
 import { ForecastUiState } from './ForecastViewModel';
 
@@ -33,7 +32,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
   state,
   onRefresh,
 }) => {
-  const colorScheme = useColorScheme() === 'dark' ? DarkColorScheme : LightColorScheme;
+  const { colorScheme } = useAppTheme();
   const maxSolar = Math.max(1, state.peakSolarWm2);
   const maxPrice = Math.max(0.01, state.peakPriceEur);
 
@@ -58,7 +57,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
           </Text>
           {isPeakPrice ? (
             <Text style={[styles.peakTag, { color: colorScheme.primary }]}>
-              VARF TARIF
+              PEAK RATE
             </Text>
           ) : null}
         </View>
@@ -67,7 +66,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
           <View style={styles.barGroup}>
             <View style={styles.barHeader}>
               <Text style={[styles.barLabel, { color: colorScheme.secondary }]}>
-                Radiatie Solara
+                Solar Radiation
               </Text>
               <Text style={[styles.barValue, { color: colorScheme.onSurface }]}>
                 {Math.round(item.solarRadiationWm2)} W/m2
@@ -89,7 +88,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
           <View style={styles.barGroup}>
             <View style={styles.barHeader}>
               <Text style={[styles.barLabel, { color: colorScheme.secondary }]}>
-                Tarif Retea
+                Grid Tariff
               </Text>
               <Text
                 style={[
@@ -124,13 +123,10 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
       <View style={styles.headerRow}>
         <View>
           <Text style={[Typography.titleLarge, { color: colorScheme.onBackground }]}>
-            Prognoza 24h Solar & Tarife
+            24h Solar & Tariff Forecast
           </Text>
           <Text style={[styles.subtitle, { color: colorScheme.secondary }]}>
-            {state.forecast?.regionName ?? 'Coordonate locuinta'}{' '}
-            {state.forecast?.latitude != null
-              ? `(${state.forecast.latitude.toFixed(3)}, ${state.forecast.longitude?.toFixed(3)})`
-              : ''}
+            {state.forecast?.regionName ?? 'Home location'}
           </Text>
         </View>
         <TouchableOpacity
@@ -138,7 +134,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
           style={[styles.refreshBtn, { borderColor: colorScheme.outline }]}
         >
           <Text style={[styles.refreshText, { color: colorScheme.primary }]}>
-            Reincarca
+            Refresh
           </Text>
         </TouchableOpacity>
       </View>
@@ -146,7 +142,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
       <View style={styles.summaryRow}>
         <View style={[styles.summaryBox, { backgroundColor: colorScheme.surfaceVariant }]}>
           <Text style={[styles.summaryLabel, { color: colorScheme.secondary }]}>
-            Varf Solar
+            Peak Solar
           </Text>
           <Text style={[styles.summaryValue, { color: colorScheme.onSurface }]}>
             {Math.round(state.peakSolarWm2)} W/m2
@@ -154,7 +150,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
         </View>
         <View style={[styles.summaryBox, { backgroundColor: colorScheme.surfaceVariant }]}>
           <Text style={[styles.summaryLabel, { color: colorScheme.secondary }]}>
-            Tarif Maxim
+            Max Tariff
           </Text>
           <Text style={[styles.summaryValue, { color: colorScheme.primary }]}>
             {state.peakPriceEur.toFixed(2)} EUR
@@ -162,7 +158,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
         </View>
         <View style={[styles.summaryBox, { backgroundColor: colorScheme.surfaceVariant }]}>
           <Text style={[styles.summaryLabel, { color: colorScheme.secondary }]}>
-            Tarif Minim
+            Min Tariff
           </Text>
           <Text style={[styles.summaryValue, { color: colorScheme.onSurface }]}>
             {state.lowestPriceEur.toFixed(2)} EUR
@@ -185,6 +181,7 @@ export const ForecastScreen: React.FC<ForecastScreenProps> = ({
         keyExtractor={(item, idx) => `${item.time}-${idx}`}
         renderItem={renderItem}
         contentContainerStyle={styles.listContent}
+        decelerationRate={0.85}
       />
     </View>
   );
@@ -194,7 +191,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 44,
   },
   headerRow: {
     flexDirection: 'row',

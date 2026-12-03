@@ -6,10 +6,9 @@ import {
   Text,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
 import { EvProximityCard } from '../../common/components/EvProximityCard';
-import { DarkColorScheme, LightColorScheme } from '../../theme/Theme';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { Typography } from '../../theme/Type';
 import { UserHomeUiState } from './UserHomeViewModel';
 
@@ -36,7 +35,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
   onToggleRouteSimulation,
   onOpenProposalsTab,
 }) => {
-  const colorScheme = useColorScheme() === 'dark' ? DarkColorScheme : LightColorScheme;
+  const { colorScheme } = useAppTheme();
 
   return (
     <ScrollView
@@ -44,12 +43,12 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
       contentContainerStyle={styles.content}
     >
       <View style={styles.headerRow}>
-        <View>
+        <View style={styles.headerText}>
           <Text style={[Typography.titleLarge, { color: colorScheme.onBackground }]}>
-            Salut, {userName}
+            Hello, {userName}
           </Text>
           <Text style={[styles.subtitle, { color: colorScheme.secondary }]}>
-            {state.config?.name ?? 'Locuinta Comunitate'} —{' '}
+            {state.config?.name ?? 'Community House'} —{' '}
             {state.config?.address ?? 'Timisoara'}
           </Text>
         </View>
@@ -58,7 +57,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
           style={[styles.refreshBtn, { borderColor: colorScheme.outline }]}
         >
           <Text style={[styles.refreshText, { color: colorScheme.primary }]}>
-            Actualizeaza
+            Refresh
           </Text>
         </TouchableOpacity>
       </View>
@@ -78,7 +77,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
         <View style={[styles.card, { backgroundColor: colorScheme.surfaceVariant }]}>
           <View style={styles.cardHeader}>
             <Text style={[Typography.titleMedium, { color: colorScheme.onSurface }]}>
-              Status Energetic Live
+              Live Energy Status
             </Text>
             <Text style={[styles.capacityBadge, { color: colorScheme.primary }]}>
               {state.status.batteryCapacityKwh ?? state.config?.batteryCapacityKwh ?? 0} kWh
@@ -100,7 +99,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
           <View style={styles.metricsGrid}>
             <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
               <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
-                Nivel Baterie
+                Battery Level
               </Text>
               <Text style={[styles.metricValue, { color: colorScheme.onSurface }]}>
                 {state.status.batteryLevelPercent}%
@@ -109,7 +108,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
 
             <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
               <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
-                Productie Solara
+                Solar Production
               </Text>
               <Text style={[styles.metricValue, { color: colorScheme.primary }]}>
                 {state.status.currentSolarProductionKw} kW
@@ -118,7 +117,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
 
             <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
               <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
-                Consum Curent
+                Current Usage
               </Text>
               <Text style={[styles.metricValue, { color: colorScheme.onSurface }]}>
                 {state.status.currentConsumptionKw} kW
@@ -143,7 +142,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
       {state.metrics ? (
         <View style={[styles.card, { backgroundColor: colorScheme.surfaceVariant }]}>
           <Text style={[Typography.titleMedium, { color: colorScheme.onSurface }]}>
-            Bilant Energetic Agregat (24h)
+            24h Energy Summary
           </Text>
           <View style={styles.metricsGrid}>
             <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
@@ -156,7 +155,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
             </View>
             <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
               <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
-                Total Consum
+                Total Usage
               </Text>
               <Text style={[styles.metricValueSmall, { color: colorScheme.onSurface }]}>
                 {state.metrics.totalConsumptionKwh.toFixed(1)} kWh
@@ -164,7 +163,7 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
             </View>
             <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
               <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
-                Balanta Neta
+                Net Balance
               </Text>
               <Text
                 style={[
@@ -184,60 +183,6 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
           </View>
         </View>
       ) : null}
-
-      {/* Preview Propuneri AI */}
-      <View style={styles.sectionHeader}>
-        <Text style={[Typography.titleMedium, { color: colorScheme.onBackground }]}>
-          Propuneri Active AI ({state.proposals.length})
-        </Text>
-        <TouchableOpacity onPress={onOpenProposalsTab}>
-          <Text style={{ color: colorScheme.primary, fontWeight: '600', fontSize: 13 }}>
-            Vezi toate
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {state.proposals.length === 0 ? (
-        <View style={[styles.emptyCard, { borderColor: colorScheme.outline }]}>
-          <Text style={{ color: colorScheme.secondary }}>
-            Nu exista propuneri in asteptare pentru aceasta locuinta.
-          </Text>
-        </View>
-      ) : (
-        state.proposals.slice(0, 2).map((item) => (
-          <View
-            key={item.id}
-            style={[styles.proposalCard, { backgroundColor: colorScheme.surfaceVariant }]}
-          >
-            <Text style={[Typography.bodyLarge, { color: colorScheme.onSurface }]}>
-              {item.description}
-            </Text>
-            {item.estimatedProfit != null ? (
-              <Text style={[styles.profitText, { color: colorScheme.primary }]}>
-                Profit estimat: +{item.estimatedProfit.toFixed(2)} EUR
-              </Text>
-            ) : null}
-            <View style={styles.actionsRow}>
-              <TouchableOpacity
-                onPress={() => onAcceptProposal(item.id)}
-                style={[styles.primaryButton, { backgroundColor: colorScheme.primary }]}
-              >
-                <Text style={{ color: colorScheme.onPrimary, fontWeight: '600' }}>
-                  Accepta
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => onRejectProposal(item.id)}
-                style={[styles.outlinedButton, { borderColor: colorScheme.outline }]}
-              >
-                <Text style={{ color: colorScheme.primary, fontWeight: '600' }}>
-                  Respinge
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))
-      )}
     </ScrollView>
   );
 };
@@ -247,15 +192,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    gap: 14,
+    paddingHorizontal: 16,
+    paddingTop: 44,
     paddingBottom: 28,
+    gap: 14,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
+  },
+  headerText: {
+    flex: 1,
   },
   subtitle: {
     fontSize: 13,

@@ -299,9 +299,9 @@ export class FakeProposalRepository implements ProposalRepository {
     {
       id: 'p-1',
       houseId: '1',
-      description: 'Vinde 40% din baterie la varful de tarif de la 19:00',
+      description: 'Sell 40% of battery at the 19:00 peak tariff',
       reasoning:
-        'Productia solara de la pranz incarca bateria la 95%, iar pretul retelei urca la 0.57 EUR/kWh la ora 19:00.',
+        'Midday solar production charges the battery to 95%, while grid price peaks at 0.57 EUR/kWh at 19:00.',
       actionType: BatteryActionType.SELL_TO_GRID,
       sellPercent: 40,
       executeAt: new Date(Date.now() + 4 * 3600_000).toISOString(),
@@ -312,9 +312,9 @@ export class FakeProposalRepository implements ProposalRepository {
     {
       id: 'p-2',
       houseId: '1',
-      description: 'Incarca bateria din surplusul solar intre 12:00 - 15:00',
+      description: 'Charge battery from solar surplus between 12:00 - 15:00',
       reasoning:
-        'Radiatia solara estimata depaseste 800 W/m2 la pranz, acoperind consumul casei si stocand 5.4 kWh.',
+        'Estimated solar radiation exceeds 800 W/m2 at midday, covering home consumption and storing 5.4 kWh.',
       actionType: BatteryActionType.CHARGE_FROM_SOLAR,
       sellPercent: 35,
       executeAt: new Date(Date.now() + 2 * 3600_000).toISOString(),

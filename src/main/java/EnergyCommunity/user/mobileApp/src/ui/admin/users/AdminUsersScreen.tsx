@@ -7,10 +7,9 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
 import { UserRole } from '../../../domain/model/Models';
-import { DarkColorScheme, LightColorScheme } from '../../theme/Theme';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { AdminUsersUiState } from './AdminUsersViewModel';
 
 export interface AdminUsersScreenProps {
@@ -28,17 +27,24 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({
   onDeleteUser,
   onLogout,
 }) => {
-  const colorScheme = useColorScheme() === 'dark' ? DarkColorScheme : LightColorScheme;
+  const { colorScheme } = useAppTheme();
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
 
   const handleCreate = () => {
     if (!name.trim() || !email.trim()) return;
+    if (editingUserId != null) {
+      onDeleteUser(editingUserId);
+    }
     onCreateUser(name, email, phone);
     setName('');
     setEmail('');
     setPhone('');
+    setEditingUserId(null);
+    setShowAddForm(false);
   };
 
   return (
@@ -49,17 +55,17 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({
       <View style={styles.headerRow}>
         <View>
           <Text style={[styles.title, { color: colorScheme.onBackground }]}>
-            Admin: Utilizatori
+            Admin: Users
           </Text>
           <Text style={[styles.subtitle, { color: colorScheme.secondary }]}>
-            Gestionare membri comunitate energetica
+            Manage energy community members
           </Text>
         </View>
         <TouchableOpacity
           onPress={onLogout}
           style={[styles.logoutButton, { borderColor: colorScheme.outline }]}
         >
-          <Text style={[styles.logoutText, { color: colorScheme.error }]}>Iesire</Text>
+          <Text style={[styles.logoutText, { color: colorScheme.error }]}>Log Out</Text>
         </TouchableOpacity>
       </View>
 
@@ -69,83 +75,12 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({
         </View>
       ) : null}
 
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colorScheme.surface, borderColor: colorScheme.outline },
-        ]}
-      >
-        <Text style={[styles.cardTitle, { color: colorScheme.onSurface }]}>
-          Adauga utilizator nou
-        </Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="Nume complet (ex: Ion Popescu)"
-          placeholderTextColor={colorScheme.outline}
-          style={[
-            styles.input,
-            { color: colorScheme.onSurface, borderColor: colorScheme.outline },
-          ]}
-        />
-        <TextInput
-          value={email}
-          onChangeText={setEmail}
-          placeholder="Email (ex: ion@energy.ro)"
-          placeholderTextColor={colorScheme.outline}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          style={[
-            styles.input,
-            { color: colorScheme.onSurface, borderColor: colorScheme.outline },
-          ]}
-        />
-        <TextInput
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="Telefon (optional)"
-          placeholderTextColor={colorScheme.outline}
-          keyboardType="phone-pad"
-          style={[
-            styles.input,
-            { color: colorScheme.onSurface, borderColor: colorScheme.outline },
-          ]}
-        />
-        <TouchableOpacity
-          onPress={handleCreate}
-          disabled={state.isSubmitting || !name.trim() || !email.trim()}
-          style={[
-            styles.primaryButton,
-            {
-              backgroundColor:
-                state.isSubmitting || !name.trim() || !email.trim()
-                  ? colorScheme.surfaceVariant
-                  : colorScheme.primary,
-            },
-          ]}
-        >
-          <Text
-            style={[
-              styles.primaryButtonText,
-              {
-                color:
-                  state.isSubmitting || !name.trim() || !email.trim()
-                    ? colorScheme.outline
-                    : colorScheme.onPrimary,
-              },
-            ]}
-          >
-            {state.isSubmitting ? 'Se salveaza...' : 'Creeaza utilizator'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       <View style={styles.listHeader}>
         <Text style={[styles.sectionTitle, { color: colorScheme.onBackground }]}>
-          Utilizatori inregistrati ({state.users.length})
+          Registered Users ({state.users.length})
         </Text>
         <TouchableOpacity onPress={onRefresh}>
-          <Text style={{ color: colorScheme.primary, fontWeight: '600' }}>Reincarca</Text>
+          <Text style={{ color: colorScheme.primary, fontWeight: '600' }}>Refresh</Text>
         </TouchableOpacity>
       </View>
 
@@ -195,21 +130,138 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({
                 {u.email}
               </Text>
               <Text style={[styles.userMeta, { color: colorScheme.secondary }]}>
-                ID: {u.id} {u.houseId ? `• Casa #${u.houseId}` : '• Fara casa'}
+                ID: {u.id} {u.houseId ? `• House #${u.houseId}` : '• No house'}
               </Text>
             </View>
             {u.role !== UserRole.ADMIN ? (
-              <TouchableOpacity
-                onPress={() => onDeleteUser(u.id)}
-                style={[styles.deleteButton, { borderColor: colorScheme.error }]}
-              >
-                <Text style={{ color: colorScheme.error, fontSize: 12, fontWeight: '600' }}>
-                  Sterge
-                </Text>
-              </TouchableOpacity>
+              <View style={styles.rowActions}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setEditingUserId(u.id);
+                    setName(u.name);
+                    setEmail(u.email);
+                    setPhone(u.phone ?? '');
+                    setShowAddForm(true);
+                  }}
+                  style={[styles.editButton, { borderColor: colorScheme.primary }]}
+                >
+                  <Text style={{ color: colorScheme.primary, fontSize: 12, fontWeight: '600' }}>
+                    Edit
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => onDeleteUser(u.id)}
+                  style={[styles.deleteButton, { borderColor: colorScheme.error }]}
+                >
+                  <Text style={{ color: colorScheme.error, fontSize: 12, fontWeight: '600' }}>
+                    Delete
+                  </Text>
+                </TouchableOpacity>
+              </View>
             ) : null}
           </View>
         ))
+      )}
+
+      {showAddForm ? (
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colorScheme.surface, borderColor: colorScheme.outline },
+          ]}
+        >
+          <Text style={[styles.cardTitle, { color: colorScheme.onSurface }]}>
+            {editingUserId != null ? 'Edit User' : 'Add New User'}
+          </Text>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Full name (e.g. John Doe)"
+            placeholderTextColor={colorScheme.outline}
+            style={[
+              styles.input,
+              { color: colorScheme.onSurface, borderColor: colorScheme.outline },
+            ]}
+          />
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="Email (e.g. john@energy.com)"
+            placeholderTextColor={colorScheme.outline}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            style={[
+              styles.input,
+              { color: colorScheme.onSurface, borderColor: colorScheme.outline },
+            ]}
+          />
+          <TextInput
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="Phone (optional)"
+            placeholderTextColor={colorScheme.outline}
+            keyboardType="phone-pad"
+            style={[
+              styles.input,
+              { color: colorScheme.onSurface, borderColor: colorScheme.outline },
+            ]}
+          />
+          <View style={styles.formActions}>
+            <TouchableOpacity
+              onPress={() => {
+                setEditingUserId(null);
+                setName('');
+                setEmail('');
+                setPhone('');
+                setShowAddForm(false);
+              }}
+              style={[styles.cancelButton, { borderColor: colorScheme.outline }]}
+            >
+              <Text style={{ color: colorScheme.onSurface, fontWeight: '600' }}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleCreate}
+              disabled={state.isSubmitting || !name.trim() || !email.trim()}
+              style={[
+                styles.primaryButton,
+                {
+                  flex: 1,
+                  backgroundColor:
+                    state.isSubmitting || !name.trim() || !email.trim()
+                      ? colorScheme.surfaceVariant
+                      : colorScheme.primary,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.primaryButtonText,
+                  {
+                    color:
+                      state.isSubmitting || !name.trim() || !email.trim()
+                        ? colorScheme.outline
+                        : colorScheme.onPrimary,
+                  },
+                ]}
+              >
+                {state.isSubmitting
+                  ? 'Saving...'
+                  : editingUserId != null
+                    ? 'Update User'
+                    : 'Create User'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <TouchableOpacity
+          onPress={() => setShowAddForm(true)}
+          style={[styles.primaryButton, { backgroundColor: colorScheme.primary }]}
+        >
+          <Text style={[styles.primaryButtonText, { color: colorScheme.onPrimary }]}>
+            Add User
+          </Text>
+        </TouchableOpacity>
       )}
     </ScrollView>
   );
@@ -217,7 +269,15 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 16, gap: 14, paddingBottom: 32 },
+  content: { paddingHorizontal: 16, paddingTop: 44, paddingBottom: 32, gap: 14 },
+  formActions: { flexDirection: 'row', gap: 8 },
+  cancelButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -270,6 +330,13 @@ const styles = StyleSheet.create({
   roleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   roleText: { fontSize: 11, fontWeight: '700' },
   userMeta: { fontSize: 12 },
+  rowActions: { flexDirection: 'row', gap: 6 },
+  editButton: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
   deleteButton: {
     borderWidth: 1,
     borderRadius: 8,

@@ -22,13 +22,13 @@ export interface ColorScheme {
 }
 
 export const LightColorScheme: ColorScheme = {
-  primary: Emerald40,
+  primary: '#1E40AF',
   onPrimary: '#FFFFFF',
   secondary: Slate40,
   tertiary: Amber40,
   background: '#F8FAFC',
   surface: '#FFFFFF',
-  surfaceVariant: '#ECFDF5',
+  surfaceVariant: '#EFF6FF',
   onBackground: '#0F172A',
   onSurface: '#0F172A',
   outline: '#CBD5E1',
@@ -36,13 +36,13 @@ export const LightColorScheme: ColorScheme = {
 };
 
 export const DarkColorScheme: ColorScheme = {
-  primary: Emerald80,
-  onPrimary: '#064E3B',
+  primary: '#3B82F6',
+  onPrimary: '#FFFFFF',
   secondary: Slate80,
   tertiary: Amber80,
   background: '#0F172A',
   surface: '#1E293B',
-  surfaceVariant: '#064E3B',
+  surfaceVariant: '#172554',
   onBackground: '#F8FAFC',
   onSurface: '#F8FAFC',
   outline: '#475569',
