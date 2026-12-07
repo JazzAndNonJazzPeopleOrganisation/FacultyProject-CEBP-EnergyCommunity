@@ -6,9 +6,8 @@ import {
   Text,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
-import { DarkColorScheme, LightColorScheme } from '../theme/Theme';
+import { useAppTheme } from '../theme/ThemeContext';
 import { Typography } from '../theme/Type';
 import { HomeUiState } from './HomeViewModel';
 
@@ -25,7 +24,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onReject,
   onLogout,
 }) => {
-  const colorScheme = useColorScheme() === 'dark' ? DarkColorScheme : LightColorScheme;
+  const { colorScheme } = useAppTheme();
 
   return (
     <View style={[styles.container, { backgroundColor: colorScheme.background }]}>

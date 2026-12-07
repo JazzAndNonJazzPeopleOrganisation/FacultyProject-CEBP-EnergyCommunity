@@ -1,14 +1,20 @@
 import { AppContainer } from '../../di/AppContainer';
 import {
+  AggregatedMetrics,
+  BatteryActionType,
   BatteryProposal,
+  BatteryStatus,
+  BatteryUnit,
   Forecast,
   ForecastPoint,
   GeoPoint,
   HouseConfig,
   HouseStatus,
+  PanelOrientation,
   ProposalStatus,
   ProximityEvent,
   Result,
+  SolarPanelUnit,
   User,
   UserRole,
 } from '../../domain/model/Models';
@@ -23,36 +29,64 @@ import {
   Unsubscribe,
 } from '../../domain/repository/Repositories';
 import {
-  GeofenceManager,
-  LocationProvider,
-  ProximityDetector,
-} from '../../geolocation/Geolocation';
+  DeviceLocationProvider,
+  HaversineProximityDetector,
+  InMemoryGeofenceManager,
+} from '../../geolocation/impl/DeviceGeolocation';
 
-const FAKE_DELAY_MS = 300;
-const fakeHome: GeoPoint = { latitude: 44.4268, longitude: 26.1025 };
+const FAKE_DELAY_MS = 200;
+const fakeHome: GeoPoint = { latitude: 45.7489, longitude: 21.2087 }; // Timisoara
 
 const fakeUser: User = {
-  id: 'u-1',
-  name: 'Test User',
+  id: '1',
+  name: 'Ion Popescu',
   email: 'user@test.com',
+  phone: '+40722123456',
   role: UserRole.USER,
-  houseId: 'h-1',
+  houseId: '1',
 };
 
 const fakeAdmin: User = {
-  id: 'u-0',
-  name: 'Test Admin',
+  id: '0',
+  name: 'Admin Comunitate',
   email: 'admin@test.com',
+  phone: '+40744000111',
   role: UserRole.ADMIN,
   houseId: null,
 };
 
+const initialBatteries: BatteryUnit[] = [
+  {
+    id: 1,
+    model: 'Tesla Powerwall 3',
+    capacityKwh: 13.5,
+    currentChargePercentage: 75,
+    maxPowerKw: 5.0,
+    status: BatteryStatus.IDLE,
+  },
+];
+
+const initialSolarPanels: SolarPanelUnit[] = [
+  {
+    id: 1,
+    model: 'SunPower Maxeon 6',
+    maxCapacityKw: 6.5,
+    efficiency: 22.8,
+    orientation: PanelOrientation.SOUTH,
+  },
+];
+
 const fakeHouse: HouseConfig = {
-  houseId: 'h-1',
-  ownerId: 'u-1',
+  houseId: '1',
+  ownerId: '1',
+  name: 'Casa Timisoara Nord',
+  address: 'Str. Vasile Parvan nr. 2, Timisoara',
   location: fakeHome,
+  currentConsumptionKw: 1.8,
   batteryCapacityKwh: 13.5,
-  solarPanelCount: 12,
+  solarPanelCount: 1,
+  batteries: initialBatteries,
+  solarPanels: initialSolarPanels,
 };
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -92,12 +126,15 @@ export class FakeAuthRepository implements AuthRepository {
 
   async login(email: string, password: string): Promise<Result<User>> {
     await delay(FAKE_DELAY_MS);
-    const found = [fakeUser, fakeAdmin].find((u) => u.email === email);
-    if (found && password.length > 0) {
+    const normalized = email.trim().toLowerCase();
+    const found =
+      [fakeUser, fakeAdmin].find((u) => u.email.toLowerCase() === normalized) ??
+      (normalized.includes('admin') ? fakeAdmin : fakeUser);
+    if (normalized && password.length > 0) {
       this.user.value = found;
       return Result.success(found);
     }
-    return Result.failure('Credentiale invalide');
+    return Result.failure('Introduceti email si parola');
   }
 
   async logout(): Promise<void> {
@@ -110,34 +147,150 @@ export class FakeAuthRepository implements AuthRepository {
 }
 
 export class FakeHouseRepository implements HouseRepository {
+  private batteries: BatteryUnit[] = [...initialBatteries];
+  private solarPanels: SolarPanelUnit[] = [...initialSolarPanels];
+  private evApproaching = false;
+
+  setEvApproaching(approaching: boolean): void {
+    this.evApproaching = approaching;
+  }
+
   async getHouseStatus(houseId: string): Promise<Result<HouseStatus>> {
     await delay(FAKE_DELAY_MS);
+    const totalCap = this.batteries.reduce((sum, b) => sum + b.capacityKwh, 0);
+    const avgCharge =
+      this.batteries.length > 0
+        ? Math.round(
+            this.batteries.reduce((sum, b) => sum + b.currentChargePercentage, 0) /
+              this.batteries.length,
+          )
+        : 0;
     return Result.success({
       houseId,
-      batteryLevelPercent: 72,
-      currentConsumptionKw: 1.4,
-      currentSolarProductionKw: 3.2,
+      batteryLevelPercent: avgCharge,
+      batteryCapacityKwh: totalCap,
+      currentConsumptionKw: 1.8,
+      currentSolarProductionKw: 4.2,
+      evApproachingHome: this.evApproaching,
       updatedAt: new Date().toISOString(),
     });
   }
 
   async getHouseConfig(houseId: string): Promise<Result<HouseConfig>> {
     await delay(FAKE_DELAY_MS);
-    return Result.success({ ...fakeHouse, houseId });
+    const totalCap = this.batteries.reduce((sum, b) => sum + b.capacityKwh, 0);
+    return Result.success({
+      ...fakeHouse,
+      houseId,
+      batteryCapacityKwh: totalCap,
+      solarPanelCount: this.solarPanels.length,
+      batteries: [...this.batteries],
+      solarPanels: [...this.solarPanels],
+    });
+  }
+
+  async getHouseMetrics(houseId: string): Promise<Result<AggregatedMetrics>> {
+    await delay(FAKE_DELAY_MS);
+    const now = new Date();
+    const start = new Date(now.getTime() - 24 * 3600_000);
+    return Result.success({
+      houseId,
+      averageConsumptionKw: 1.65,
+      peakConsumptionKw: 3.9,
+      totalConsumptionKwh: 18.4,
+      totalSolarProductionKwh: 26.8,
+      netEnergyBalanceKwh: 8.4,
+      periodStart: start.toISOString(),
+      periodEnd: now.toISOString(),
+    });
+  }
+
+  async getBatteries(_houseId: string): Promise<Result<BatteryUnit[]>> {
+    await delay(FAKE_DELAY_MS);
+    return Result.success([...this.batteries]);
+  }
+
+  async addBattery(_houseId: string, battery: BatteryUnit): Promise<Result<BatteryUnit>> {
+    await delay(FAKE_DELAY_MS);
+    const created: BatteryUnit = { ...battery, id: Date.now() };
+    this.batteries = [...this.batteries, created];
+    return Result.success(created);
+  }
+
+  async updateBattery(batteryId: number, battery: BatteryUnit): Promise<Result<BatteryUnit>> {
+    await delay(FAKE_DELAY_MS);
+    const updated: BatteryUnit = { ...battery, id: batteryId };
+    this.batteries = this.batteries.map((b) => (b.id === batteryId ? updated : b));
+    return Result.success(updated);
+  }
+
+  async deleteBattery(batteryId: number): Promise<Result<void>> {
+    await delay(FAKE_DELAY_MS);
+    this.batteries = this.batteries.filter((b) => b.id !== batteryId);
+    return Result.success(undefined);
+  }
+
+  async getSolarPanels(_houseId: string): Promise<Result<SolarPanelUnit[]>> {
+    await delay(FAKE_DELAY_MS);
+    return Result.success([...this.solarPanels]);
+  }
+
+  async addSolarPanel(
+    _houseId: string,
+    panel: SolarPanelUnit,
+  ): Promise<Result<SolarPanelUnit>> {
+    await delay(FAKE_DELAY_MS);
+    const created: SolarPanelUnit = { ...panel, id: Date.now() };
+    this.solarPanels = [...this.solarPanels, created];
+    return Result.success(created);
+  }
+
+  async updateSolarPanel(
+    panelId: number,
+    panel: SolarPanelUnit,
+  ): Promise<Result<SolarPanelUnit>> {
+    await delay(FAKE_DELAY_MS);
+    const updated: SolarPanelUnit = { ...panel, id: panelId };
+    this.solarPanels = this.solarPanels.map((p) => (p.id === panelId ? updated : p));
+    return Result.success(updated);
+  }
+
+  async deleteSolarPanel(panelId: number): Promise<Result<void>> {
+    await delay(FAKE_DELAY_MS);
+    this.solarPanels = this.solarPanels.filter((p) => p.id !== panelId);
+    return Result.success(undefined);
   }
 }
 
 export class FakeForecastRepository implements ForecastRepository {
-  async getForecast(_location: GeoPoint): Promise<Result<Forecast>> {
+  async getForecast(location: GeoPoint): Promise<Result<Forecast>> {
     await delay(FAKE_DELAY_MS);
     const now = new Date();
     now.setMinutes(0, 0, 0);
-    const points: ForecastPoint[] = Array.from({ length: 24 }, (_, h) => ({
-      time: new Date(now.getTime() + h * 3600_000).toISOString(),
-      solarRadiationWm2: (h * 40) % 800,
-      pricePerKwh: 0.5 + (h % 6) * 0.1,
-    }));
-    return Result.success({ points });
+    const points: ForecastPoint[] = Array.from({ length: 24 }, (_, h) => {
+      const hourOfDay = (now.getHours() + h) % 24;
+      const isDaylight = hourOfDay >= 7 && hourOfDay <= 19;
+      const solarPeak = isDaylight
+        ? Math.round(Math.sin(((hourOfDay - 7) / 12) * Math.PI) * 850)
+        : 0;
+      const isEveningPeak = hourOfDay >= 18 && hourOfDay <= 21;
+      const price = isEveningPeak
+        ? Number((0.42 + (hourOfDay - 17) * 0.05).toFixed(2))
+        : Number((0.14 + (hourOfDay % 5) * 0.02).toFixed(2));
+      return {
+        time: new Date(now.getTime() + h * 3600_000).toISOString(),
+        solarRadiationWm2: solarPeak,
+        pricePerKwh: price,
+      };
+    });
+    return Result.success({
+      latitude: location.latitude,
+      longitude: location.longitude,
+      regionName: 'Timisoara, RO',
+      generatedAt: now.toISOString(),
+      horizonHours: 24,
+      points,
+    });
   }
 }
 
@@ -145,21 +298,29 @@ export class FakeProposalRepository implements ProposalRepository {
   private readonly proposals = new StateStream<BatteryProposal[]>([
     {
       id: 'p-1',
-      houseId: 'h-1',
-      description: 'Vinde 40% din baterie la 19:00',
+      houseId: '1',
+      description: 'Sell 40% of battery at the 19:00 peak tariff',
+      reasoning:
+        'Midday solar production charges the battery to 95%, while grid price peaks at 0.57 EUR/kWh at 19:00.',
+      actionType: BatteryActionType.SELL_TO_GRID,
       sellPercent: 40,
       executeAt: new Date(Date.now() + 4 * 3600_000).toISOString(),
-      estimatedProfit: 12.5,
+      estimatedProfit: 4.85,
       status: ProposalStatus.PENDING,
+      createdAt: new Date().toISOString(),
     },
     {
       id: 'p-2',
-      houseId: 'h-1',
-      description: 'Vinde 20% din baterie la 21:00',
-      sellPercent: 20,
-      executeAt: new Date(Date.now() + 6 * 3600_000).toISOString(),
-      estimatedProfit: null,
+      houseId: '1',
+      description: 'Charge battery from solar surplus between 12:00 - 15:00',
+      reasoning:
+        'Estimated solar radiation exceeds 800 W/m2 at midday, covering home consumption and storing 5.4 kWh.',
+      actionType: BatteryActionType.CHARGE_FROM_SOLAR,
+      sellPercent: 35,
+      executeAt: new Date(Date.now() + 2 * 3600_000).toISOString(),
+      estimatedProfit: 2.3,
       status: ProposalStatus.PENDING,
+      createdAt: new Date().toISOString(),
     },
   ]);
 
@@ -192,8 +353,11 @@ export class FakeProposalRepository implements ProposalRepository {
 export class FakeProximityRepository implements ProximityRepository {
   readonly received: Array<{ houseId: string; event: ProximityEvent }> = [];
 
+  constructor(private readonly houseRepo?: FakeHouseRepository) {}
+
   async notifyProximity(houseId: string, event: ProximityEvent): Promise<Result<void>> {
     this.received.push({ houseId, event });
+    this.houseRepo?.setEvApproaching(event === ProximityEvent.APPROACHING_HOME);
     return Result.success(undefined);
   }
 }
@@ -219,72 +383,17 @@ export class FakeAdminRepository implements AdminRepository {
   }
 }
 
-export class FakeLocationProvider implements LocationProvider {
-  locationUpdates(): Observable<GeoPoint> {
-    return {
-      subscribe(listener: (value: GeoPoint) => void): Unsubscribe {
-        let step = 0;
-        const emit = () => {
-          listener({
-            latitude: fakeHome.latitude + 0.01 - step * 0.001,
-            longitude: fakeHome.longitude,
-          });
-          step = (step + 1) % 12;
-        };
-        emit();
-        const timer = setInterval(emit, 1000);
-        return () => clearInterval(timer);
-      },
-    };
-  }
-
-  async lastKnownLocation(): Promise<GeoPoint> {
-    return fakeHome;
-  }
-}
-
-export class FakeGeofenceManager implements GeofenceManager {
-  registerHomeGeofence(_home: GeoPoint, _radiusMeters: number): void {}
-  unregisterHomeGeofence(): void {}
-}
-
-/** Detector simplu: compara distanta fata de casa cu raza. */
-export class FakeProximityDetector implements ProximityDetector {
-  constructor(private readonly location: LocationProvider) {}
-
-  observe(home: GeoPoint, radiusMeters: number): Observable<ProximityEvent> {
-    return {
-      subscribe: (listener: (value: ProximityEvent) => void): Unsubscribe => {
-        let inside: boolean | null = null;
-        return this.location.locationUpdates().subscribe((p) => {
-          const nowInside = this.distanceMeters(home, p) <= radiusMeters;
-          if (inside !== null && inside !== nowInside) {
-            listener(
-              nowInside ? ProximityEvent.APPROACHING_HOME : ProximityEvent.LEFT_HOME_AREA,
-            );
-          }
-          inside = nowInside;
-        });
-      },
-    };
-  }
-
-  private distanceMeters(a: GeoPoint, b: GeoPoint): number {
-    const dLat = (b.latitude - a.latitude) * 111_320.0;
-    const dLon =
-      (b.longitude - a.longitude) * 111_320.0 * Math.cos((a.latitude * Math.PI) / 180.0);
-    return Math.sqrt(dLat * dLat + dLon * dLon);
-  }
-}
-
 export class FakeAppContainer implements AppContainer {
   readonly authRepository = new FakeAuthRepository();
   readonly houseRepository = new FakeHouseRepository();
   readonly forecastRepository = new FakeForecastRepository();
   readonly proposalRepository = new FakeProposalRepository();
-  readonly proximityRepository = new FakeProximityRepository();
+  readonly proximityRepository = new FakeProximityRepository(this.houseRepository);
   readonly adminRepository = new FakeAdminRepository();
-  readonly locationProvider = new FakeLocationProvider();
-  readonly proximityDetector = new FakeProximityDetector(this.locationProvider);
-  readonly geofenceManager = new FakeGeofenceManager();
+  readonly locationProvider = new DeviceLocationProvider(fakeHome);
+  readonly geofenceManager = new InMemoryGeofenceManager();
+  readonly proximityDetector = new HaversineProximityDetector(
+    this.locationProvider,
+    this.geofenceManager,
+  );
 }
