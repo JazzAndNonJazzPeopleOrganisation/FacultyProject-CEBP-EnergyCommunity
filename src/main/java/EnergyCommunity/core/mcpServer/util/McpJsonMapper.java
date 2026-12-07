@@ -35,6 +35,14 @@ public final class McpJsonMapper {
         }
     }
 
+    public static <T> T fromJson(String json, Class<T> type) {
+        try {
+            return MAPPER.readValue(json, type);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("JSON deserialization failed: " + e.getMessage(), e);
+        }
+    }
+
     public static JsonNode parseTree(String json) {
         try {
             return MAPPER.readTree(json);
