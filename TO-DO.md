@@ -49,7 +49,7 @@
         - [ ] Finish `UserHomeScreen` pending proposals preview and `AdminHousesScreen` telemetry simulation toggle
         - [ ] Split Core (`:8080`) vs Telemetry (`:8091`) base URLs in `RealAppContainer.ts` and verify end-to-end with `USE_MOCK = false`
     - [ ] **Shared Documentation & E2E Release**
-        - [ ] Update `README.md` and `reqs/reqs.md` (reflect React Native mobile stack, split ports `:8080` / `:8091` / `:8090`, and actual `/api/v1/...` routes)
+        - [x] Update `README.md` and `reqs/reqs.md` (reflect React Native mobile stack, split ports `:8080` / `:8091` / `:8090`, and actual `/api/v1/...` routes)
         - [ ] Run full Docker Compose E2E demo loop (`Core + Telemetry + RabbitMQ + Redis + MCP + Mobile`)
         - [ ] Final integration verification and release merge (`develop` -> `main`)
 - [ ] Implement tests

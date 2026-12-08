@@ -19,6 +19,17 @@ Member 2 owns three cooperating layers isolated from Core Energy Service's Postg
    - `TelemetryServerApplication` boots exclusively under `@Profile("telemetry")` on `${TELEMETRY_SERVER_PORT:8091}` with JDBC/JPA auto-configuration excluded.
    - `DependencyHealthChecker`, `TelemetryLifecycleOrchestrator`, and `TelemetryHealthController` (`GET /health`, `GET /api/v1/telemetry/health`) coordinate startup probes and graceful shutdown.
 
+### REST Endpoints (`/api/v1/telemetry/**` on `:8091`)
+
+- `GET /api/v1/telemetry/houses/{houseId}/status` — Live household telemetry snapshot
+- `GET /api/v1/telemetry/users/{userId}/status` — Live snapshot by owner user ID
+- `GET /api/v1/telemetry/houses/status` — All active house snapshots
+- `GET /api/v1/telemetry/forecasts?latitude=&longitude=` — 24h solar + tariff forecast (`400` on out-of-range coordinates)
+- `GET /api/v1/telemetry/houses/{houseId}/metrics` — 24h aggregated load, peak, solar, and net energy balance (`404` if house unknown)
+- `POST /api/v1/telemetry/houses/{houseId}/proximity?approaching=` — Sets EV proximity override, cancels active `SELL_TO_GRID`, and publishes `EvProximityEvent`
+- `GET /api/v1/telemetry/simulation/status`, `POST /api/v1/telemetry/simulation/start?intervalSeconds=`, `POST /api/v1/telemetry/simulation/stop` — Simulator controls
+- `GET /health`, `GET /api/v1/telemetry/health` — Dependency readiness (`200 OK` when `UP`/`DEGRADED`, `503` when `DOWN`)
+
 ---
 
 ## Configuration Files & Environment Variables
