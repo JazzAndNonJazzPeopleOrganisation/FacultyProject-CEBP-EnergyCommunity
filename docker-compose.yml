@@ -1,22 +1,128 @@
-version: '3.8'
-
 services:
   postgres-core:
     image: postgres:15
     container_name: postgres-core
     environment:
-      POSTGRES_USER: energy_user
-      POSTGRES_PASSWORD: energy_password
-      POSTGRES_DB: energy_core_db
+      POSTGRES_USER: ${POSTGRES_USER:-energy_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-energy_password}
+      POSTGRES_DB: ${POSTGRES_DB:-energy_core_db}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U energy_user -d energy_core_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-energy_user} -d ${POSTGRES_DB:-energy_core_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: energy-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: energy-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  core-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.core
+    container_name: energy-core-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-core:5432/${POSTGRES_DB:-energy_core_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-energy_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-energy_password}
+      ADMIN_DEFAULT_USERNAME: ${ADMIN_DEFAULT_USERNAME:-admin}
+      ADMIN_DEFAULT_EMAIL: ${ADMIN_DEFAULT_EMAIL:-admin@energy.local}
+      ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:-admin1234}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres-core:
+        condition: service_healthy
+
+  telemetry-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.telemetry
+    container_name: energy-telemetry-service
+    environment:
+      SPRING_PROFILES_ACTIVE: telemetry
+      TELEMETRY_SERVER_PORT: ${TELEMETRY_SERVER_PORT:-8091}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-energy.community.topic}
+      RABBITMQ_QUEUE_PREFIX: ${RABBITMQ_QUEUE_PREFIX:-telemetry}
+      RABBITMQ_FALLBACK_ENABLED: ${RABBITMQ_FALLBACK_ENABLED:-true}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      TELEMETRY_REDIS_PREFIX: ${TELEMETRY_REDIS_PREFIX:-energy:telemetry}
+      TELEMETRY_FORECAST_TTL: ${TELEMETRY_FORECAST_TTL:-15m}
+      TELEMETRY_TIMESERIES_RETENTION: ${TELEMETRY_TIMESERIES_RETENTION:-48h}
+      TELEMETRY_REDIS_FALLBACK_ENABLED: ${TELEMETRY_REDIS_FALLBACK_ENABLED:-true}
+      CORE_BASE_URL: http://core-service:8080
+      TELEMETRY_DEMO_FALLBACK_ENABLED: ${TELEMETRY_DEMO_FALLBACK_ENABLED:-true}
+      TELEMETRY_OPEN_METEO_ENABLED: ${TELEMETRY_OPEN_METEO_ENABLED:-false}
+      TELEMETRY_SIMULATION_AUTO_START: ${TELEMETRY_SIMULATION_AUTO_START:-true}
+      TELEMETRY_SIMULATION_INTERVAL_SECONDS: ${TELEMETRY_SIMULATION_INTERVAL_SECONDS:-5}
+      TELEMETRY_CORS_ALLOWED_ORIGINS: ${TELEMETRY_CORS_ALLOWED_ORIGINS:-*}
+    ports:
+      - "${TELEMETRY_SERVER_PORT:-8091}:${TELEMETRY_SERVER_PORT:-8091}"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      core-service:
+        condition: service_started
+
+  mcp-server:
+    profiles: ["mcp"]
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp
+    container_name: energy-mcp-server
+    environment:
+      MCP_SERVER_PORT: ${MCP_SERVER_PORT:-8090}
+      MCP_DEMO_MODE: ${MCP_DEMO_MODE:-false}
+      TELEMETRY_BASE_URL: http://telemetry-service:${TELEMETRY_SERVER_PORT:-8091}
+      CORE_BASE_URL: http://core-service:8080
+      CORE_PROPOSALS_URL: http://core-service:8080/api/v1/proposals
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AGENT_NIGHTLY_TIME: ${AGENT_NIGHTLY_TIME:-20:00}
+    ports:
+      - "${MCP_SERVER_PORT:-8090}:${MCP_SERVER_PORT:-8090}"
+    depends_on:
+      telemetry-service:
+        condition: service_started
+      core-service:
+        condition: service_started
+
 volumes:
   pgdata:
+  redisdata:
