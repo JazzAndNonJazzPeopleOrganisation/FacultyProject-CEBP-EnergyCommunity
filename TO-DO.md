@@ -1,7 +1,7 @@
 ## TO-DOs:
 - [x] Add specs & reqs & docs
     - [x] Add placeholders
-    - [x] Add proper docs (`original specs/specs.md`, `reqs/reqs.md`, `docs/mcp-agent-guide.md`)
+    - [x] Add proper docs (`original specs/specs.md`, `reqs/reqs.md`, `docs/mcp-agent-guide.md`, `docs/telemetry-guide.md`)
 - [ ] Define project architecture
     - [x] Create package structure
     - [x] Review package structure
@@ -25,16 +25,16 @@
         - [ ] Handle `PENDING -> EXPIRED` transitions when `executeAt` passes without user action
         - [ ] Configure CORS for mobile/web clients and add `@Valid` DTO validation on `PUT` update endpoints
         - [ ] Provide `.env.example` / admin bootstrap seed configuration for local & Docker startup
-    - [ ] **Member 2 — Telemetry, Event Streaming & Deployment (`EnergyCommunity.messageBroker`, `EnergyCommunity.core.telemetry`, `EnergyCommunity.deployment`)**
-        - [ ] Implement RabbitMQ topic-based distribution (`TopicExchange`, hierarchical routing keys, durable queues, `MessageBrokerConnection`, `TelemetryEventPublisher`, `TelemetryEventConsumer` listener, and resilient offline fallback)
-        - [ ] Implement Redis secondary read projection & rolling time-series sample store (`RedisTelemetryProjectionRepository`, `RedisTelemetryTimeSeriesRepository`, forecast TTL cache, and automatic in-memory fallback)
-        - [ ] Implement HTTP `HouseConfigurationProvider` querying Core Energy Service (`/api/v1/houses/**`) with short-TTL caching and configurable demo fallback house when Core is unreachable or empty
-        - [ ] Implement `SolarRadiationProvider` (deterministic mathematical diurnal curve + optional Open-Meteo HTTP client with automatic fallback) and `EnergyTariffProvider`
-        - [ ] Implement `DefaultForecastService`, `DefaultHouseStatusService` (publishing `EvProximityEvent` transitions), and `DefaultTelemetryAggregationService`
-        - [ ] Implement `DefaultBatteryScheduleExecutionService` supporting all 5 `BatteryActionType`s (`SELL_TO_GRID`, `CHARGE_FROM_SOLAR`, `CHARGE_FROM_GRID`, `HOLD_FOR_EV`, `DISCHARGE_TO_HOME`) and immediate `APPROACHING_HOME` EV override
-        - [ ] Implement `DefaultTelemetrySimulationService` (auto-start 5s tick, start/stop controls, diurnal load/solar physics, battery SoC progression, and broker event publishing)
-        - [ ] Isolate standalone Telemetry Server (`TelemetryServerApplication`) on `${TELEMETRY_SERVER_PORT:8091}` with `@Profile("telemetry")` and input validation in `DefaultTelemetryAPI` without touching Member 1's `CoreEnergyApplication` (`:8080`)
-        - [ ] Implement `EnergyCommunity.deployment` health/readiness probes, `Dockerfile.core`, `Dockerfile.telemetry`, `docker-compose.yml` (`postgres-core`, `rabbitmq`, `redis`, `core-service`, `telemetry-service`), `.env.example`, and configuration guide
+    - [x] **Member 2 — Telemetry, Event Streaming & Deployment (`EnergyCommunity.messageBroker`, `EnergyCommunity.core.telemetry`, `EnergyCommunity.deployment`)**
+        - [x] Implement RabbitMQ topic-based distribution (`TopicExchange`, hierarchical routing keys, durable queues, `MessageBrokerConnection`, `TelemetryEventPublisher`, `TelemetryEventConsumer` listener, and resilient offline fallback)
+        - [x] Implement Redis secondary read projection & rolling time-series sample store (`RedisTelemetryProjectionRepository`, `RedisTelemetryTimeSeriesRepository`, forecast TTL cache, and automatic in-memory fallback)
+        - [x] Implement HTTP `HouseConfigurationProvider` querying Core Energy Service (`/api/v1/houses/**`) with short-TTL caching and configurable demo fallback house when Core is unreachable or empty
+        - [x] Implement `SolarRadiationProvider` (deterministic mathematical diurnal curve + optional Open-Meteo HTTP client with automatic fallback) and `EnergyTariffProvider`
+        - [x] Implement `DefaultForecastService`, `DefaultHouseStatusService` (publishing `EvProximityEvent` transitions), and `DefaultTelemetryAggregationService`
+        - [x] Implement `DefaultBatteryScheduleExecutionService` supporting all 5 `BatteryActionType`s (`SELL_TO_GRID`, `CHARGE_FROM_SOLAR`, `CHARGE_FROM_GRID`, `HOLD_FOR_EV`, `DISCHARGE_TO_HOME`) and immediate `APPROACHING_HOME` EV override
+        - [x] Implement `DefaultTelemetrySimulationService` (auto-start 5s tick, start/stop controls, diurnal load/solar physics, battery SoC progression, and broker event publishing)
+        - [x] Isolate standalone Telemetry Server (`TelemetryServerApplication`) on `${TELEMETRY_SERVER_PORT:8091}` with `@Profile("telemetry")` and input validation in `DefaultTelemetryAPI` without touching Member 1's `CoreEnergyApplication` (`:8080`)
+        - [x] Implement `EnergyCommunity.deployment` health/readiness probes, `Dockerfile.core`, `Dockerfile.telemetry`, `docker-compose.yml` (`postgres-core`, `rabbitmq`, `redis`, `core-service`, `telemetry-service`), `.env.example`, and configuration guide
     - [ ] **Member 3 — Remote MCP Server & Scheduled Agentic AI (`EnergyCommunity.core.mcpServer` — PR #13)**
         - [x] Implement MCP JSON-RPC 2.0 HTTP server/client, tool registry, 3 MCP tools, `EnergyOptimizationAgent`, nightly scheduler, and Gemini + heuristic fallback LLM clients
         - [ ] Fix `CORE_PROPOSALS_URL` fallback derivation from `CORE_BASE_URL` when omitted
@@ -55,5 +55,5 @@
 - [ ] Implement tests
     - [x] Member 3: MCP tools, remote HTTP MCP server, and AI optimization agent unit/integration tests
     - [ ] Member 1: Core Energy Service controller, service, proposal lifecycle, and repository JUnit tests
-    - [ ] Member 2: RabbitMQ broker, Redis read store, solar/tariff forecast, battery schedule optimization, simulator, deployment health, and standalone Telemetry REST API JUnit tests
+    - [x] Member 2: RabbitMQ broker, Redis read store, solar/tariff forecast, battery schedule optimization, simulator, deployment health, and standalone Telemetry REST API JUnit tests
     - [ ] Member 4: Mobile repository, mapper, geolocation proximity, and API client tests
