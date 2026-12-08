@@ -6,8 +6,6 @@ import EnergyCommunity.core.telemetry.repository.TelemetryProjectionRepository;
 import EnergyCommunity.core.telemetry.util.TelemetryJsonCodec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.redis.connection.RedisConnection;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
@@ -30,7 +28,7 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
 
     private static final Logger log = LoggerFactory.getLogger(RedisTelemetryProjectionRepository.class);
 
-    private final StringRedisTemplate redisTemplate;
+    private final TelemetryRedisClient redisClient;
     private final TelemetryRedisKeys keys;
     private final Duration forecastTtl;
     private final TelemetryProjectionRepository fallbackRepository;
@@ -42,7 +40,16 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
             Duration forecastTtl,
             TelemetryProjectionRepository fallbackRepository,
             boolean fallbackEnabled) {
-        this.redisTemplate = Objects.requireNonNull(redisTemplate, "redisTemplate must not be null");
+        this(new SpringTelemetryRedisClient(redisTemplate), keys, forecastTtl, fallbackRepository, fallbackEnabled);
+    }
+
+    public RedisTelemetryProjectionRepository(
+            TelemetryRedisClient redisClient,
+            TelemetryRedisKeys keys,
+            Duration forecastTtl,
+            TelemetryProjectionRepository fallbackRepository,
+            boolean fallbackEnabled) {
+        this.redisClient = Objects.requireNonNull(redisClient, "redisClient must not be null");
         this.keys = (keys != null) ? keys : new TelemetryRedisKeys();
         this.forecastTtl = (forecastTtl != null && !forecastTtl.isNegative() && !forecastTtl.isZero())
                 ? forecastTtl
@@ -55,14 +62,7 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
 
     public boolean isRedisReachable() {
         try {
-            RedisConnectionFactory factory = redisTemplate.getConnectionFactory();
-            if (factory == null) {
-                return false;
-            }
-            try (RedisConnection connection = factory.getConnection()) {
-                String pong = connection.ping();
-                return pong != null && !pong.isBlank();
-            }
+            return redisClient.ping();
         } catch (RuntimeException ex) {
             return false;
         }
@@ -87,11 +87,7 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
             return Optional.empty();
         }
         try {
-            String raw = redisTemplate.opsForValue().get(keys.houseStatusKey(houseId));
-            if (raw != null && !raw.isBlank()) {
-                return Optional.of(TelemetryJsonCodec.fromJson(raw, HouseStatusResponse.class));
-            }
-            return Optional.empty();
+            return readSnapshotDirectly(houseId);
         } catch (RuntimeException ex) {
             handleRedisException("findHouseStatusById", ex);
             return fallbackRepository.findHouseStatusById(houseId);
@@ -104,7 +100,7 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
             return Optional.empty();
         }
         try {
-            String houseIdStr = redisTemplate.opsForValue().get(keys.userHouseKey(userId));
+            String houseIdStr = redisClient.get(keys.userHouseKey(userId));
             if (houseIdStr != null && !houseIdStr.isBlank()) {
                 return findHouseStatusById(Long.parseLong(houseIdStr.trim()));
             }
@@ -134,7 +130,7 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
         }
         fallbackRepository.updateEvProximityStatus(houseId, evApproachingHome);
         try {
-            redisTemplate.opsForValue().set(keys.evProximityKey(houseId), Boolean.toString(evApproachingHome));
+            redisClient.set(keys.evProximityKey(houseId), Boolean.toString(evApproachingHome));
             updateExistingSnapshotProximityInRedis(houseId, evApproachingHome);
         } catch (RuntimeException ex) {
             handleRedisException("updateEvProximityStatus", ex);
@@ -147,11 +143,11 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
             return false;
         }
         try {
-            String flag = redisTemplate.opsForValue().get(keys.evProximityKey(houseId));
+            String flag = redisClient.get(keys.evProximityKey(houseId));
             if (flag != null) {
                 return Boolean.parseBoolean(flag);
             }
-            return findHouseStatusById(houseId)
+            return readSnapshotDirectly(houseId)
                     .map(HouseStatusResponse::evApproachingHome)
                     .orElse(false);
         } catch (RuntimeException ex) {
@@ -168,7 +164,7 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
         fallbackRepository.cacheForecast(latitude, longitude, forecast);
         try {
             String key = keys.forecastCacheKey(latitude, longitude);
-            redisTemplate.opsForValue().set(key, TelemetryJsonCodec.toJson(forecast), forecastTtl);
+            redisClient.setWithTtl(key, TelemetryJsonCodec.toJson(forecast), forecastTtl);
         } catch (RuntimeException ex) {
             handleRedisException("cacheForecast", ex);
         }
@@ -180,7 +176,7 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
             return Optional.empty();
         }
         try {
-            String raw = redisTemplate.opsForValue().get(keys.forecastCacheKey(latitude, longitude));
+            String raw = redisClient.get(keys.forecastCacheKey(latitude, longitude));
             if (raw == null || raw.isBlank()) {
                 return Optional.empty();
             }
@@ -193,17 +189,17 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
 
     private void writeSnapshotToRedis(HouseStatusResponse snapshot) {
         String houseIdText = String.valueOf(snapshot.houseId());
-        redisTemplate.opsForValue().set(keys.houseStatusKey(snapshot.houseId()), TelemetryJsonCodec.toJson(snapshot));
-        redisTemplate.opsForSet().add(keys.houseIndexKey(), houseIdText);
-        redisTemplate.opsForValue().set(keys.evProximityKey(snapshot.houseId()), Boolean.toString(snapshot.evApproachingHome()));
+        redisClient.set(keys.houseStatusKey(snapshot.houseId()), TelemetryJsonCodec.toJson(snapshot));
+        redisClient.setAdd(keys.houseIndexKey(), houseIdText);
+        redisClient.set(keys.evProximityKey(snapshot.houseId()), Boolean.toString(snapshot.evApproachingHome()));
         if (snapshot.userId() != null) {
-            redisTemplate.opsForValue().set(keys.userHouseKey(snapshot.userId()), houseIdText);
+            redisClient.set(keys.userHouseKey(snapshot.userId()), houseIdText);
         }
     }
 
     private void updateExistingSnapshotProximityInRedis(Long houseId, boolean evApproachingHome) {
         String statusKey = keys.houseStatusKey(houseId);
-        String raw = redisTemplate.opsForValue().get(statusKey);
+        String raw = redisClient.get(statusKey);
         if (raw == null || raw.isBlank()) {
             return;
         }
@@ -218,11 +214,11 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
                 evApproachingHome,
                 Instant.now()
         );
-        redisTemplate.opsForValue().set(statusKey, TelemetryJsonCodec.toJson(updated));
+        redisClient.set(statusKey, TelemetryJsonCodec.toJson(updated));
     }
 
     private List<HouseStatusResponse> findAllFromRedis() {
-        Set<String> idMembers = redisTemplate.opsForSet().members(keys.houseIndexKey());
+        Set<String> idMembers = redisClient.setMembers(keys.houseIndexKey());
         if (idMembers == null || idMembers.isEmpty()) {
             return List.of();
         }
@@ -237,7 +233,7 @@ public class RedisTelemetryProjectionRepository implements TelemetryProjectionRe
     }
 
     private Optional<HouseStatusResponse> readSnapshotDirectly(Long houseId) {
-        String raw = redisTemplate.opsForValue().get(keys.houseStatusKey(houseId));
+        String raw = redisClient.get(keys.houseStatusKey(houseId));
         if (raw == null || raw.isBlank()) {
             return Optional.empty();
         }

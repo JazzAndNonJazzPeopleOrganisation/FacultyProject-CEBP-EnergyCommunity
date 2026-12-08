@@ -23,7 +23,7 @@ public class RedisTelemetryTimeSeriesRepository implements TelemetryTimeSeriesRe
 
     private static final Logger log = LoggerFactory.getLogger(RedisTelemetryTimeSeriesRepository.class);
 
-    private final StringRedisTemplate redisTemplate;
+    private final TelemetryRedisClient redisClient;
     private final TelemetryRedisKeys keys;
     private final Duration retentionWindow;
     private final TelemetryTimeSeriesRepository fallbackRepository;
@@ -35,7 +35,16 @@ public class RedisTelemetryTimeSeriesRepository implements TelemetryTimeSeriesRe
             Duration retentionWindow,
             TelemetryTimeSeriesRepository fallbackRepository,
             boolean fallbackEnabled) {
-        this.redisTemplate = Objects.requireNonNull(redisTemplate, "redisTemplate must not be null");
+        this(new SpringTelemetryRedisClient(redisTemplate), keys, retentionWindow, fallbackRepository, fallbackEnabled);
+    }
+
+    public RedisTelemetryTimeSeriesRepository(
+            TelemetryRedisClient redisClient,
+            TelemetryRedisKeys keys,
+            Duration retentionWindow,
+            TelemetryTimeSeriesRepository fallbackRepository,
+            boolean fallbackEnabled) {
+        this.redisClient = Objects.requireNonNull(redisClient, "redisClient must not be null");
         this.keys = (keys != null) ? keys : new TelemetryRedisKeys();
         this.retentionWindow = (retentionWindow != null && !retentionWindow.isNegative() && !retentionWindow.isZero())
                 ? retentionWindow
@@ -55,7 +64,7 @@ public class RedisTelemetryTimeSeriesRepository implements TelemetryTimeSeriesRe
         try {
             String key = keys.timeSeriesKey(sample.houseId());
             double score = sample.timestamp().toEpochMilli();
-            redisTemplate.opsForZSet().add(key, TelemetryJsonCodec.toJson(sample), score);
+            redisClient.zSetAdd(key, TelemetryJsonCodec.toJson(sample), score);
             pruneSamplesOlderThan(sample.houseId(), sample.timestamp().minus(retentionWindow));
         } catch (RuntimeException ex) {
             handleRedisException("appendSample", ex);
@@ -68,7 +77,7 @@ public class RedisTelemetryTimeSeriesRepository implements TelemetryTimeSeriesRe
             return List.of();
         }
         try {
-            Set<String> rawEntries = redisTemplate.opsForZSet().rangeByScore(
+            Set<String> rawEntries = redisClient.zSetRangeByScore(
                     keys.timeSeriesKey(houseId),
                     from.toEpochMilli(),
                     to.toEpochMilli()
@@ -94,7 +103,7 @@ public class RedisTelemetryTimeSeriesRepository implements TelemetryTimeSeriesRe
         fallbackRepository.pruneSamplesOlderThan(houseId, cutoff);
         try {
             double maxScoreExclusive = cutoff.toEpochMilli() - 1.0;
-            redisTemplate.opsForZSet().removeRangeByScore(
+            redisClient.zSetRemoveRangeByScore(
                     keys.timeSeriesKey(houseId),
                     Double.NEGATIVE_INFINITY,
                     maxScoreExclusive
