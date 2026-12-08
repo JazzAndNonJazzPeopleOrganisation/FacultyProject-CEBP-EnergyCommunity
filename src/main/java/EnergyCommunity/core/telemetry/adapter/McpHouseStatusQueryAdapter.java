@@ -47,10 +47,18 @@ public class McpHouseStatusQueryAdapter implements HouseStatusQueryPort {
 
             GeoLocationInput location = null;
             if (configProvider != null) {
-                Optional<HouseHardwareConfig> configOpt = configProvider.getHouseConfigurationByUserId(parsedUserId);
+                Optional<HouseHardwareConfig> configOpt = (status.houseId() != null)
+                        ? configProvider.getHouseConfiguration(status.houseId())
+                        : Optional.empty();
+                if (configOpt.isEmpty()) {
+                    configOpt = configProvider.getHouseConfigurationByUserId(parsedUserId);
+                }
                 if (configOpt.isPresent()) {
                     HouseHardwareConfig cfg = configOpt.get();
-                    location = new GeoLocationInput(cfg.latitude(), cfg.longitude(), cfg.name());
+                    double lat = cfg.latitude() != null ? cfg.latitude() : 45.7489;
+                    double lon = cfg.longitude() != null ? cfg.longitude() : 21.2087;
+                    String region = (cfg.name() != null && !cfg.name().isBlank()) ? cfg.name() : "Timisoara";
+                    location = new GeoLocationInput(lat, lon, region);
                 }
             }
             if (location == null) {

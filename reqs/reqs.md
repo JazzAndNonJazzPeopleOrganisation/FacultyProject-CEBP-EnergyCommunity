@@ -1,6 +1,6 @@
 # System Architecture, Requirements & Diagrams — Energy Community
 
-> **Note:** This document is a living architectural specification. Interface contracts for **Member 3 (MCP Server & Agentic AI)** and **Member 4 (Mobile Client)** are finalized; backend REST/broker details for **Member 1 (Core Energy Service)** and **Member 2 (Telemetry & Streaming)** will be updated as their respective interface PRs are merged.
+> **Note:** This document is a living architectural specification. Interface and runtime contracts for **Member 2 (Telemetry, RabbitMQ Streaming & Deployment)**, **Member 3 (MCP Server & Agentic AI)**, and **Member 4 (Mobile Client)** are finalized; Member 1's `BatteryProposal` persistence and broker publishing endpoints will be updated once finalized.
 
 ---
 
@@ -11,34 +11,33 @@ The **Energy Community** platform is designed as an event-driven, distributed sy
 ```mermaid
 flowchart TB
     subgraph ClientLayer["Client Layer (Member 4)"]
-        MobileApp["Android Mobile App (USER & ADMIN)<br/>Geolocation & Proposal Review"]
+        MobileApp["Mobile App (React Native / Expo)<br/>USER & ADMIN Roles, Geolocation & Proposal Review"]
     end
 
     subgraph AgenticLayer["Agentic AI & MCP Layer (Member 3)"]
         Agent["Scheduled Energy Optimization Agent<br/>(Nightly Cron + On-Demand Trigger)"]
         LLM["External LLM Provider<br/>(Gemini / OpenAI-Compatible Free Tier)"]
-        MCPServer["Remote MCP Server<br/>Tools: get_house_status, get_forecasts, propose_battery_schedule"]
+        MCPServer["Remote MCP Server (:8090)<br/>Tools: get_house_status, get_forecasts, propose_battery_schedule"]
     end
 
     subgraph BackendCore["Backend Services (Members 1 & 2)"]
-        CoreAPI["Public API Boundary (core.api)<br/>OpenAPI REST Contracts"]
-        CoreService["Core Energy Service (Member 1)<br/>Single Source of Truth Writer"]
-        TelemetryService["Telemetry & Optimization Service (Member 2)<br/>Stream Processor & Forecast Engine"]
+        CoreService["Core Energy Service (Member 1, :8080)<br/>Single Source of Truth Writer"]
+        TelemetryService["Telemetry & Optimization Service (Member 2, :8091)<br/>Stream Processor, Simulator & Forecast Engine"]
     end
 
     subgraph MessagingAndStorage["Messaging & Persistence Infrastructure"]
-        Broker["Message Broker (Kafka / RabbitMQ)<br/>High-Frequency Sensor & Price Events"]
-        PrimaryDB[("Primary Relational DB (PostgreSQL)<br/>Users, Houses, Assets, Proposals")]
-        FastStore[("Secondary Read Store (Redis)<br/>Live Telemetry & 24h Forecasts")]
+        Broker["Message Broker (RabbitMQ TopicExchange)<br/>High-Frequency Sensor & Control Events"]
+        PrimaryDB[("Primary Relational DB (PostgreSQL)<br/>Users, Admins, Houses, Assets, Proposals")]
+        FastStore[("Secondary Read Store (Redis + Fallback)<br/>Live Telemetry, Time-Series & 24h Forecasts")]
         Sensors["Simulated Smart Meters & Solar Sensors"]
     end
 
-    MobileApp -->|"HTTP REST (OpenAPI)"| CoreAPI
+    MobileApp -->|"HTTP REST (:8080 Core)"| CoreService
+    MobileApp -->|"HTTP REST (:8091 Telemetry & EV Proximity)"| TelemetryService
     Sensors -->|"Publish Telemetry & Tariff Events"| Broker
     Broker -->|"Consume Event Stream"| TelemetryService
     TelemetryService -->|"Read/Write Fast Projections"| FastStore
-    CoreAPI --> CoreService
-    CoreAPI --> TelemetryService
+    TelemetryService -->|"Read-Only Hardware Config (GET /api/v1/houses)"| CoreService
     CoreService -->|"Sole Writer (SSoT)"| PrimaryDB
 
     Agent <-->|"Tool Definitions & Tool Calls"| LLM
@@ -53,13 +52,12 @@ flowchart TB
 
 | Package | Owner | Visibility | Architectural Role |
 | :--- | :--- | :--- | :--- |
-| `EnergyCommunity.core.api` | Co-owned (Backend) | `PUBLIC` | Shared service interfaces and DTOs exposed to external callers. |
-| `EnergyCommunity.core.database` | Member 1 (Bianca) | `PRIVATE` | **Single Source of Truth** persistence layer for `User`, `House`, `Battery`, `SolarPanel`, and `BatteryProposal`. |
-| `EnergyCommunity.messageBroker` | Member 2 (Vlad) | `TRANSPORT` | Asynchronous pub/sub event bus (Kafka/RabbitMQ) decoupling smart-meter sensors from downstream consumers. |
-| `EnergyCommunity.core.telemetry` | Member 2 (Vlad) | `INTERNAL` | Consumes broker events, builds fast read views in Redis, and computes consumption averages and 24h forecasts. |
-| `EnergyCommunity.core.mcpServer` | Member 3 (Luca) | `PROTOCOL` | Exposes the remote MCP Server (`McpServerContract`), the 3 MCP tools, and the scheduled AI optimization agent (`EnergyOptimizationAgentContract`). |
-| `EnergyCommunity.user.mobileApp` | Member 4 (Tatiana) | `CLIENT` | Android application (Jetpack Compose) supporting `USER` and `ADMIN` roles, GPS proximity detection, and proposal approval. |
-| `EnergyCommunity.deployment` | Shared (Vlad + Team) | `INFRA` | Dockerization, health checks, and service startup orchestration. |
+| `EnergyCommunity.core.{controller,model,repository,service,security}` | Member 1 (Bianca) | `PRIVATE` | **Single Source of Truth** PostgreSQL layer and REST APIs (`:8080`) for `User`, `Admin`, `House`, `Battery`, `SolarPanel`, and pending `BatteryProposal`. |
+| `EnergyCommunity.messageBroker` | Member 2 (Vlad) | `TRANSPORT` | RabbitMQ `TopicExchange` (`energy.community.topic`) event bus with hierarchical routing keys, durable queues, and offline fallback. |
+| `EnergyCommunity.core.telemetry` | Member 2 (Vlad) | `INTERNAL` | Consumes broker events, builds fast read views & time-series aggregates in Redis, simulates sensors, computes 24h forecasts, and serves `/api/v1/telemetry/**` (`:8091`). |
+| `EnergyCommunity.core.mcpServer` | Member 3 (Luca) | `PROTOCOL` | Exposes the remote MCP Server (`McpServerContract`, `:8090`), the 3 MCP tools, and the scheduled AI optimization agent (`EnergyOptimizationAgentContract`). |
+| `EnergyCommunity.user.mobileApp` | Member 4 (Tatiana) | `CLIENT` | React Native (Expo / TypeScript) application supporting `USER` and `ADMIN` roles, GPS proximity detection, and proposal approval. |
+| `EnergyCommunity.deployment` | Shared (Vlad + Team) | `INFRA` | Standalone Telemetry bootstrap (`TelemetryServerApplication`), dependency health probes (`/health`), graceful lifecycle shutdown, Dockerfiles, and `docker-compose.yml`. |
 
 ---
 
@@ -184,17 +182,18 @@ sequenceDiagram
     autonumber
     participant GPS as Device GPS Sensor
     participant Mobile as Mobile Client (M4)
-    participant Core as Core Energy Service (M1)
-    participant Broker as Message Broker (M2)
-    participant Telemetry as Telemetry Service (M2)
+    participant Telemetry as Telemetry Service (M2, :8091)
+    participant Redis as Secondary Store (Redis)
+    participant Broker as RabbitMQ TopicExchange (M2)
 
     GPS->>Mobile: Location Update (lat, lon)
-    Note over Mobile: ProximityDetector computes distance < 1.5 km to House GeoPoint
-    Mobile->>Core: POST /api/houses/{houseId}/proximity (event = APPROACHING_HOME)
-    Core->>Broker: Publish EvProximityEvent(houseId, APPROACHING_HOME)
-    Broker->>Telemetry: Consume EvProximityEvent
-    Note over Telemetry,Core: Suspend outbound grid battery sales & reserve charge for EV
-    Core-->>Mobile: 200 OK (Battery reserved for EV charging)
+    Note over Mobile: Haversine detector computes distance < 1.5 km to House GeoPoint
+    Mobile->>Telemetry: POST /api/v1/telemetry/houses/{houseId}/proximity?approaching=true
+    Telemetry->>Redis: Update EV proximity flag & HouseStatusResponse
+    Note over Telemetry: Cancel active SELL_TO_GRID & force HOLD_FOR_EV (grid export disabled)
+    Telemetry->>Broker: Publish EvProximityEvent(houseId, userId, APPROACHING_HOME)
+    Broker-->>Telemetry: Durable queue delivery (idempotent consumer sync)
+    Telemetry-->>Mobile: 200 OK (Battery reserved for EV charging)
 ```
 
 ---
@@ -212,3 +211,33 @@ stateDiagram-v2
     REJECTED --> [*]
     EXPIRED --> [*]
 ```
+
+---
+
+## 6. Member 2 Telemetry REST API & RabbitMQ Topic Contracts
+
+### 6.1 Telemetry & Health REST Endpoints (Default Port `8091`)
+
+| Method | Path | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/telemetry/houses/{houseId}/status` | Live snapshot (`HouseStatusResponse`) for a house |
+| `GET` | `/api/v1/telemetry/users/{userId}/status` | Live snapshot for the house owned by `userId` |
+| `GET` | `/api/v1/telemetry/houses/status` | Live snapshots for all community houses |
+| `GET` | `/api/v1/telemetry/forecasts?latitude=&longitude=` | 24-hour solar irradiance and dynamic tariff forecast |
+| `GET` | `/api/v1/telemetry/houses/{houseId}/metrics` | Rolling 24h aggregated consumption, solar, and net balance |
+| `POST` | `/api/v1/telemetry/houses/{houseId}/proximity?approaching=` | Triggers `APPROACHING_HOME` / `LEFT_HOME_AREA` EV override |
+| `GET` | `/api/v1/telemetry/simulation/status` | Background sensor simulator status |
+| `POST` | `/api/v1/telemetry/simulation/start?intervalSeconds=` | Starts or updates simulator tick interval |
+| `POST` | `/api/v1/telemetry/simulation/stop` | Stops background simulator |
+| `GET` | `/health`, `/api/v1/telemetry/health` | Dependency readiness report (`UP` / `DEGRADED` / `DOWN`) |
+
+### 6.2 RabbitMQ TopicExchange (`energy.community.topic`)
+
+| Event Type | Routing Key Pattern | Binding Pattern | Default Durable Queue |
+| :--- | :--- | :--- | :--- |
+| `MeterReadingEvent` | `energy.telemetry.meter.{houseId}` | `energy.telemetry.meter.*` | `telemetry.meter.queue` |
+| `SolarGenerationEvent` | `energy.telemetry.solar.{houseId}` | `energy.telemetry.solar.*` | `telemetry.solar.queue` |
+| `BatteryTelemetryEvent` | `energy.telemetry.battery.{houseId}` | `energy.telemetry.battery.*` | `telemetry.battery.queue` |
+| `DynamicPriceEvent` | `energy.market.price` | `energy.market.price` | `telemetry.price.queue` |
+| `EvProximityEvent` | `energy.ev.proximity.{houseId}` | `energy.ev.proximity.*` | `telemetry.ev.proximity.queue` |
+| `ProposalAcceptedEvent` | `energy.proposal.accepted.{houseId}` | `energy.proposal.accepted.*` | `telemetry.proposal.accepted.queue` |
