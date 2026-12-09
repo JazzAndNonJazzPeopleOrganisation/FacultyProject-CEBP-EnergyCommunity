@@ -4,6 +4,7 @@ import EnergyCommunity.core.model.Battery;
 import EnergyCommunity.core.model.House;
 import EnergyCommunity.core.model.SolarPanel;
 import EnergyCommunity.core.model.User;
+import EnergyCommunity.core.repository.BatteryProposalRepository;
 import EnergyCommunity.core.repository.BatteryRepository;
 import EnergyCommunity.core.repository.HouseRepository;
 import EnergyCommunity.core.repository.SolarPanelRepository;
@@ -23,15 +24,18 @@ public class HouseServiceImpl implements HouseService {
     private final UserRepository userRepository;
     private final BatteryRepository batteryRepository;
     private final SolarPanelRepository solarPanelRepository;
+    private final BatteryProposalRepository batteryProposalRepository;
 
     public HouseServiceImpl(HouseRepository houseRepository,
                             UserRepository userRepository,
                             BatteryRepository batteryRepository,
-                            SolarPanelRepository solarPanelRepository) {
+                            SolarPanelRepository solarPanelRepository,
+                            BatteryProposalRepository batteryProposalRepository) {
         this.houseRepository = houseRepository;
         this.userRepository = userRepository;
         this.batteryRepository = batteryRepository;
         this.solarPanelRepository = solarPanelRepository;
+        this.batteryProposalRepository = batteryProposalRepository;
     }
 
     @Override
@@ -110,6 +114,7 @@ public class HouseServiceImpl implements HouseService {
     @Override
     public void deleteHouse(Long id) {
         House existing = findHouseById(id);
+        batteryProposalRepository.deleteByHouseId(id);
         houseRepository.delete(existing);
     }
 

@@ -1,8 +1,11 @@
 package EnergyCommunity.core.controller;
 
+import EnergyCommunity.core.mcpServer.tools.model.ProposalStatus;
 import EnergyCommunity.core.model.Battery;
+import EnergyCommunity.core.model.BatteryProposal;
 import EnergyCommunity.core.model.House;
 import EnergyCommunity.core.model.SolarPanel;
+import EnergyCommunity.core.service.BatteryProposalService;
 import EnergyCommunity.core.service.HouseService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,9 +19,11 @@ import java.util.List;
 public class HouseController implements HouseAPI {
 
     private final HouseService houseService;
+    private final BatteryProposalService batteryProposalService;
 
-    public HouseController(HouseService houseService) {
+    public HouseController(HouseService houseService, BatteryProposalService batteryProposalService) {
         this.houseService = houseService;
+        this.batteryProposalService = batteryProposalService;
     }
 
     @Override
@@ -116,5 +121,13 @@ public class HouseController implements HouseAPI {
     public ResponseEntity<Void> deleteSolarPanel(@PathVariable Long panelId) {
         houseService.deleteSolarPanel(panelId);
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @GetMapping("/{houseId}/proposals")
+    public ResponseEntity<List<BatteryProposal>> getProposalsForHouse(
+            @PathVariable Long houseId,
+            @RequestParam(required = false) ProposalStatus status) {
+        return ResponseEntity.ok(batteryProposalService.findProposalsByHouseId(houseId, status));
     }
 }

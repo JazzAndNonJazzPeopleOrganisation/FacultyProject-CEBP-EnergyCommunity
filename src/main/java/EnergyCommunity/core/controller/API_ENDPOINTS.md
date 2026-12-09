@@ -64,6 +64,19 @@
 | `POST` | `/api/v1/houses/{houseId}/solar-panels` | Add a solar panel array to a house | `201 Created` |
 | `PUT` | `/api/v1/houses/solar-panels/{panelId}` | Update solar panel parameters (supports partial updates) | `200 OK` |
 | `DELETE` | `/api/v1/houses/solar-panels/{panelId}` | Delete a solar panel unit | `204 No Content` |
+| `GET` | `/api/v1/houses/{houseId}/proposals` | Get AI battery proposals for a house (optional `?status=`) | `200 OK` |
+
+### 4. Battery Proposals API (`/api/v1/proposals`)
+| Method | Endpoint | Description | Success Code |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/proposals` | Create a new `PENDING` battery proposal (called by MCP Server) | `201 Created` |
+| `GET` | `/api/v1/proposals` | List all proposals (optional `?status=PENDING\|ACCEPTED\|REJECTED\|EXPIRED`) | `200 OK` |
+| `GET` | `/api/v1/proposals/{id}` | Get a specific proposal by ID | `200 OK` |
+| `GET` | `/api/v1/proposals/house/{houseId}` | List proposals for a house (optional `?status=PENDING`) | `200 OK` |
+| `GET` | `/api/v1/proposals/user/{userId}` | List proposals for a homeowner user (optional `?status=PENDING`) | `200 OK` |
+| `POST` | `/api/v1/proposals/{id}/accept` | Accept a `PENDING` proposal and publish `ProposalAcceptedEvent` | `200 OK` |
+| `POST` | `/api/v1/proposals/{id}/reject` | Reject a `PENDING` proposal | `200 OK` |
+| `DELETE` | `/api/v1/proposals/{id}` | Delete a proposal by ID | `204 No Content` |
 
 ---
 
@@ -342,4 +355,70 @@ Updates a solar panel unit (supports partial updates).
 
 ### `DELETE /api/v1/houses/solar-panels/{panelId}`
 Deletes a solar panel unit.
+- **Responses:** `204 No Content`, `404 Not Found`
+
+---
+
+## 6. Battery Proposals API (`/api/v1/proposals`)
+
+> **Lifecycle:** Proposals are created in `PENDING` status (typically by Member 3's MCP Agent).
+> - Homeowner accepts (`POST /api/v1/proposals/{id}/accept`): transitions `PENDING → ACCEPTED` and publishes a `ProposalAcceptedEvent` to the message broker (RabbitMQ) so Telemetry & Optimization can execute the battery action.
+> - Homeowner rejects (`POST /api/v1/proposals/{id}/reject`): transitions `PENDING → REJECTED`.
+> - Automatic expiration: if `executeAt` passes while still `PENDING`, the proposal transitions `PENDING → EXPIRED` (checked both via a 60s scheduled sweeper and on-demand before reads/accept/reject).
+
+### Allowed Enum Values:
+- **`BatteryActionType`:** `SELL_TO_GRID`, `CHARGE_FROM_SOLAR`, `CHARGE_FROM_GRID`, `HOLD_FOR_EV`, `DISCHARGE_TO_HOME`
+- **`ProposalStatus`:** `PENDING`, `ACCEPTED`, `REJECTED`, `EXPIRED`
+
+### `POST /api/v1/proposals`
+Creates a new `PENDING` battery proposal. Accepts either `sellPercent` or `batteryPercentage`, and either `estimatedProfit` or `estimatedProfitEur`. If `houseId` is omitted, the homeowner's first registered house is resolved from `userId`.
+- **Request Body:**
+```json
+{
+  "userId": 1,
+  "houseId": 1,
+  "actionType": "SELL_TO_GRID",
+  "sellPercent": 40,
+  "executeAt": "2026-12-10T19:00:00Z",
+  "estimatedProfit": 2.76,
+  "description": "Sell 40% of battery at 19:00 UTC",
+  "reasoning": "Evening peak tariff reaches 0.46 EUR/kWh"
+}
+```
+- **Response (`201 Created`):**
+```json
+{
+  "id": 1,
+  "houseId": 1,
+  "userId": 1,
+  "description": "Sell 40% of battery at 19:00 UTC",
+  "reasoning": "Evening peak tariff reaches 0.46 EUR/kWh",
+  "actionType": "SELL_TO_GRID",
+  "sellPercent": 40,
+  "executeAt": "2026-12-10T19:00:00Z",
+  "estimatedProfit": 2.76,
+  "status": "PENDING",
+  "createdAt": "2026-12-09T17:30:00Z"
+}
+```
+- **Responses:** `201 Created`, `400 Bad Request`, `404 Not Found`
+
+### `GET /api/v1/proposals/house/{houseId}` (and alias `GET /api/v1/houses/{houseId}/proposals`)
+Returns proposals for a house, optionally filtered by `?status=PENDING`.
+- **Responses:** `200 OK`, `404 Not Found`
+
+### `GET /api/v1/proposals/user/{userId}`
+Returns proposals for a user, optionally filtered by `?status=PENDING`.
+- **Responses:** `200 OK`, `404 Not Found`
+
+### `POST /api/v1/proposals/{id}/accept`
+Transitions a `PENDING` proposal to `ACCEPTED` and publishes `ProposalAcceptedEvent` if a `TelemetryEventPublisher` bean is active.
+- **Responses:** `200 OK`, `404 Not Found`, `409 Conflict` (already accepted, rejected, or expired)
+
+### `POST /api/v1/proposals/{id}/reject`
+Transitions a `PENDING` proposal to `REJECTED`.
+- **Responses:** `200 OK`, `404 Not Found`, `409 Conflict` (already accepted, rejected, or expired)
+
+### `DELETE /api/v1/proposals/{id}`
+Deletes a battery proposal.
 - **Responses:** `204 No Content`, `404 Not Found`

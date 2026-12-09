@@ -1,6 +1,8 @@
 package EnergyCommunity.core.controller;
 
+import EnergyCommunity.core.mcpServer.tools.model.ProposalStatus;
 import EnergyCommunity.core.model.Battery;
+import EnergyCommunity.core.model.BatteryProposal;
 import EnergyCommunity.core.model.House;
 import EnergyCommunity.core.model.SolarPanel;
 import io.swagger.v3.oas.annotations.Operation;
@@ -176,4 +178,19 @@ public interface HouseAPI {
     ResponseEntity<Void> deleteSolarPanel(
             @Parameter(description = "ID of the solar panel to delete", required = true)
             @PathVariable Long panelId);
+
+    // --- House Proposals Alias Endpoint ---
+
+    @Operation(summary = "Get battery proposals for a house",
+            description = "Retrieves all AI battery optimization proposals for a specific house, optionally filtered by status")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Successfully retrieved proposals"),
+            @ApiResponse(responseCode = "404", description = "House not found")
+    })
+    @GetMapping("/{houseId}/proposals")
+    ResponseEntity<List<BatteryProposal>> getProposalsForHouse(
+            @Parameter(description = "ID of the house", required = true)
+            @PathVariable Long houseId,
+            @Parameter(description = "Optional status filter (PENDING, ACCEPTED, REJECTED, EXPIRED)")
+            @RequestParam(required = false) ProposalStatus status);
 }
