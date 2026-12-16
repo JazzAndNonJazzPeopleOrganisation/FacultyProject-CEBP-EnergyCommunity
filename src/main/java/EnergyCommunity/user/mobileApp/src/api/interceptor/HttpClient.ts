@@ -19,14 +19,14 @@ export class ApiError extends Error {
   }
 }
 
-export const DEFAULT_BASE_URL =
-  Platform.OS === 'android' ? 'http://10.0.2.2:8080' : 'http://localhost:8080';
+export const DEFAULT_BASE_URL = 'http://localhost:8080';
+// Platform.OS === 'android' ? 'http://10.0.2.2:8080' : 'http://localhost:8080';
 
 export class HttpClient {
   private readonly requestInterceptors: RequestInterceptor[] = [];
   private readonly responseInterceptors: ResponseInterceptor[] = [];
 
-  constructor(private readonly baseUrl: string = DEFAULT_BASE_URL) {}
+  constructor(private readonly baseUrl: string = DEFAULT_BASE_URL) { }
 
   addRequestInterceptor(interceptor: RequestInterceptor): void {
     this.requestInterceptors.push(interceptor);

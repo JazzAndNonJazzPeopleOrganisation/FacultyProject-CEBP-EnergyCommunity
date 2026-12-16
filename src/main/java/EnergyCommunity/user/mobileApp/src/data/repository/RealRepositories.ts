@@ -44,7 +44,19 @@ export class RealAuthRepository implements AuthRepository {
       const users = await this.coreApi.getAllUsers();
       const matched = users.find((u) => u.email.trim().toLowerCase() === normalized);
       if (!matched || matched.id == null) {
-        return Result.failure('Utilizator inexistent in Core Energy Service');
+        try {
+          const adminRes = await this.coreApi.loginAdmin(email.trim(), password);
+          const adminUser: User = {
+            id: String(adminRes.id ?? 'admin'),
+            name: adminRes.username ?? normalized,
+            email: adminRes.email ?? normalized,
+            role: 'ADMIN',
+          };
+          this.dao.setCurrentUser(adminUser);
+          return Result.success(adminUser);
+        } catch {
+          return Result.failure('Utilizator inexistent in Core Energy Service');
+        }
       }
 
       let domainUser = CoreMappers.toDomainUser(matched);
