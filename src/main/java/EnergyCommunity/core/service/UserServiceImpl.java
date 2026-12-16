@@ -2,6 +2,7 @@ package EnergyCommunity.core.service;
 
 import EnergyCommunity.core.model.House;
 import EnergyCommunity.core.model.User;
+import EnergyCommunity.core.repository.BatteryProposalRepository;
 import EnergyCommunity.core.repository.UserRepository;
 import EnergyCommunity.core.security.PasswordHasher;
 import org.springframework.http.HttpStatus;
@@ -16,9 +17,12 @@ import java.util.List;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final BatteryProposalRepository batteryProposalRepository;
 
-    public UserServiceImpl(UserRepository userRepository) {
+    public UserServiceImpl(UserRepository userRepository,
+                           BatteryProposalRepository batteryProposalRepository) {
         this.userRepository = userRepository;
+        this.batteryProposalRepository = batteryProposalRepository;
     }
 
     @Override
@@ -103,6 +107,14 @@ public class UserServiceImpl implements UserService {
     @Override
     public void deleteUser(Long id) {
         User existing = findUserById(id);
+        batteryProposalRepository.deleteByUserId(id);
+        if (existing.getHouses() != null) {
+            for (House house : existing.getHouses()) {
+                if (house.getId() != null) {
+                    batteryProposalRepository.deleteByHouseId(house.getId());
+                }
+            }
+        }
         userRepository.delete(existing);
     }
 }
