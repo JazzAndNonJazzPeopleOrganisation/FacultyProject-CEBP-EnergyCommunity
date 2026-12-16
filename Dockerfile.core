@@ -1,0 +1,23 @@
+FROM maven:3.9.9-eclipse-temurin-23-alpine AS builder
+WORKDIR /build
+
+COPY pom.xml .
+RUN mvn -B dependency:go-offline
+
+COPY src ./src
+RUN mvn -B compile dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/lib
+
+FROM eclipse-temurin:23-jre-alpine
+WORKDIR /app
+
+COPY --from=builder /build/target/classes /app/classes
+COPY --from=builder /build/target/lib /app/lib
+
+ENV SERVER_PORT=8080
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+    CMD wget -qO- http://localhost:8080/v3/api-docs || exit 1
+
+ENTRYPOINT ["java", "-cp", "/app/classes:/app/lib/*", "EnergyCommunity.core.CoreEnergyApplication"]
