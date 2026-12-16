@@ -21,6 +21,9 @@ export interface CoreEnergyApi {
   updateUser(id: number, user: UserDto): Promise<UserDto>;
   deleteUser(id: number): Promise<void>;
 
+  // AdminAPI (/api/v1/admin)
+  loginAdmin(email: string, password: string): Promise<{ id?: number; username?: string; email?: string; token?: string }>;
+
   // HouseAPI (/api/v1/houses)
   getAllHouses(): Promise<HouseDto[]>;
   getHouseById(id: number): Promise<HouseDto>;
@@ -54,6 +57,11 @@ export class HttpCoreEnergyApi implements CoreEnergyApi {
   // --- UserAPI ---
   getAllUsers(): Promise<UserDto[]> {
     return this.http.get<UserDto[]>('/api/v1/users');
+  }
+
+  loginAdmin(email: string, password: string): Promise<{ id?: number; username?: string; email?: string; token?: string }> {
+    const params = new URLSearchParams({ usernameOrEmail: email, password });
+    return this.http.post(`/api/v1/admin/login?${params.toString()}`, {});
   }
 
   getUserById(id: number): Promise<UserDto> {

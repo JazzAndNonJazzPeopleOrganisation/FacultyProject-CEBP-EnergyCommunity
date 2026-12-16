@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { PanelOrientation, User } from '../../../domain/model/Models';
+import { BatteryStatus, PanelOrientation, User } from '../../../domain/model/Models';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Typography } from '../../theme/Type';
 import { SettingsUiState } from './SettingsViewModel';
@@ -15,12 +15,19 @@ import { SettingsUiState } from './SettingsViewModel';
 export interface SettingsScreenProps {
   user: User;
   state: SettingsUiState;
-  onAddBattery: (model: string, capacityKwh: number, maxPowerKw: number) => void;
+  onAddBattery: (
+    model: string,
+    capacityKwh: number,
+    maxPowerKw: number,
+    currentChargePercentage?: number,
+    status?: BatteryStatus,
+  ) => void;
   onDeleteBattery: (batteryId?: number) => void;
   onAddSolarPanel: (
     model: string,
     maxCapacityKw: number,
     orientation: PanelOrientation,
+    efficiency?: number,
   ) => void;
   onDeleteSolarPanel: (panelId?: number) => void;
   onLogout: () => void;
@@ -40,21 +47,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [batModel, setBatModel] = useState('');
   const [batCapacity, setBatCapacity] = useState('');
   const [batPower, setBatPower] = useState('');
+  const [batCharge, setBatCharge] = useState('');
+  const [batStatus, setBatStatus] = useState<BatteryStatus>(BatteryStatus.IDLE);
 
   const [showPanelForm, setShowPanelForm] = useState(false);
   const [editingPanelId, setEditingPanelId] = useState<number | null>(null);
   const [panelModel, setPanelModel] = useState('');
   const [panelCapacity, setPanelCapacity] = useState('');
+  const [panelEfficiency, setPanelEfficiency] = useState('');
+  const [panelOrientation, setPanelOrientation] = useState<PanelOrientation>(PanelOrientation.SOUTH);
 
   const handleSaveBattery = () => {
     const model = batModel.trim() || 'Tesla Powerwall 3';
     if (editingBatteryId != null) {
       onDeleteBattery(editingBatteryId);
     }
-    onAddBattery(model, Number(batCapacity) || 13.5, Number(batPower) || 5.0);
+    onAddBattery(
+      model,
+      Number(batCapacity) || 13.5,
+      Number(batPower) || 5.0,
+      batCharge.trim() !== '' ? Number(batCharge) : 50,
+      batStatus,
+    );
     setBatModel('');
     setBatCapacity('');
     setBatPower('');
+    setBatCharge('');
+    setBatStatus(BatteryStatus.IDLE);
     setEditingBatteryId(null);
     setShowBatteryForm(false);
   };
@@ -64,9 +83,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     if (editingPanelId != null) {
       onDeleteSolarPanel(editingPanelId);
     }
-    onAddSolarPanel(model, Number(panelCapacity) || 6.5, PanelOrientation.SOUTH);
+    onAddSolarPanel(
+      model,
+      Number(panelCapacity) || 6.5,
+      panelOrientation,
+      panelEfficiency.trim() !== '' ? Number(panelEfficiency) : 20.0,
+    );
     setPanelModel('');
     setPanelCapacity('');
+    setPanelEfficiency('');
+    setPanelOrientation(PanelOrientation.SOUTH);
     setEditingPanelId(null);
     setShowPanelForm(false);
   };
@@ -199,6 +225,62 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </View>
             </View>
 
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.fieldLabel, { color: colorScheme.secondary }]}>
+                Current Charge (%)
+              </Text>
+              <TextInput
+                value={batCharge}
+                onChangeText={setBatCharge}
+                placeholder="50"
+                keyboardType="numeric"
+                placeholderTextColor={colorScheme.outline}
+                style={[
+                  styles.input,
+                  {
+                    color: colorScheme.onSurface,
+                    borderColor: colorScheme.outline,
+                    backgroundColor: colorScheme.surface,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.fieldLabel, { color: colorScheme.secondary }]}>
+                Status
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {Object.values(BatteryStatus).map((st) => {
+                  const selected = batStatus === st;
+                  return (
+                    <TouchableOpacity
+                      key={st}
+                      onPress={() => setBatStatus(st)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: selected ? colorScheme.primary : colorScheme.outline,
+                        backgroundColor: selected ? colorScheme.primary : colorScheme.surface,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '600',
+                          color: selected ? colorScheme.onPrimary : colorScheme.onSurface,
+                        }}
+                      >
+                        {st}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
             <View style={styles.formActions}>
               <TouchableOpacity
                 onPress={() => {
@@ -259,6 +341,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     setEditingPanelId(p.id!);
                     setPanelModel(p.model);
                     setPanelCapacity(String(p.maxCapacityKw));
+                    setPanelEfficiency(String(p.efficiency));
+                    setPanelOrientation(p.orientation);
                     setShowPanelForm(true);
                   }}
                   style={[styles.updateBtn, { borderColor: colorScheme.primary }]}
@@ -321,6 +405,62 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   },
                 ]}
               />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.fieldLabel, { color: colorScheme.secondary }]}>
+                Efficiency (%)
+              </Text>
+              <TextInput
+                value={panelEfficiency}
+                onChangeText={setPanelEfficiency}
+                placeholder="22.8"
+                keyboardType="numeric"
+                placeholderTextColor={colorScheme.outline}
+                style={[
+                  styles.input,
+                  {
+                    color: colorScheme.onSurface,
+                    borderColor: colorScheme.outline,
+                    backgroundColor: colorScheme.surface,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.fieldLabel, { color: colorScheme.secondary }]}>
+                Orientation
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {Object.values(PanelOrientation).map((ori) => {
+                  const selected = panelOrientation === ori;
+                  return (
+                    <TouchableOpacity
+                      key={ori}
+                      onPress={() => setPanelOrientation(ori)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: selected ? colorScheme.primary : colorScheme.outline,
+                        backgroundColor: selected ? colorScheme.primary : colorScheme.surface,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '600',
+                          color: selected ? colorScheme.onPrimary : colorScheme.onSurface,
+                        }}
+                      >
+                        {ori}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
 
             <View style={styles.formActions}>

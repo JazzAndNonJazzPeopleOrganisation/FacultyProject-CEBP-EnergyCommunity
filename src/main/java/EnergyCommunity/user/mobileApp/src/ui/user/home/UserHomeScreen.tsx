@@ -72,19 +72,26 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
         </Text>
       ) : null}
 
-      {/* Card Stare Live Telemetrie */}
+      {/* Card Stare Live Telemetrie (Hero) */}
       {state.status ? (
-        <View style={[styles.card, { backgroundColor: colorScheme.surfaceVariant }]}>
+        <View style={[styles.card, { padding: 22, backgroundColor: colorScheme.surfaceVariant }]}>
           <View style={styles.cardHeader}>
-            <Text style={[Typography.titleMedium, { color: colorScheme.onSurface }]}>
+            <Text style={[Typography.titleLarge, { color: colorScheme.onSurface }]}>
               Live Energy Status
             </Text>
-            <Text style={[styles.capacityBadge, { color: colorScheme.primary }]}>
+            <Text style={[styles.capacityBadge, { color: colorScheme.primary, fontSize: 14 }]}>
               {state.status.batteryCapacityKwh ?? state.config?.batteryCapacityKwh ?? 0} kWh
             </Text>
           </View>
 
-          <View style={styles.progressBarBg}>
+          <Text style={{ fontSize: 34, fontWeight: '800', color: colorScheme.primary, marginTop: 8 }}>
+            {state.status.batteryLevelPercent}%
+          </Text>
+          <Text style={[styles.metricLabel, { color: colorScheme.secondary, marginBottom: 8 }]}>
+            Battery Charge Level
+          </Text>
+
+          <View style={[styles.progressBarBg, { height: 12, borderRadius: 6 }]}>
             <View
               style={[
                 styles.progressBarFill,
@@ -96,30 +103,21 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
             />
           </View>
 
-          <View style={styles.metricsGrid}>
-            <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
-              <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
-                Battery Level
-              </Text>
-              <Text style={[styles.metricValue, { color: colorScheme.onSurface }]}>
-                {state.status.batteryLevelPercent}%
-              </Text>
-            </View>
-
-            <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
+          <View style={[styles.metricsGrid, { marginTop: 14 }]}>
+            <View style={[styles.metricBox, { padding: 14, backgroundColor: colorScheme.surface }]}>
               <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
                 Solar Production
               </Text>
-              <Text style={[styles.metricValue, { color: colorScheme.primary }]}>
+              <Text style={[styles.metricValue, { fontSize: 22, color: colorScheme.primary }]}>
                 {state.status.currentSolarProductionKw} kW
               </Text>
             </View>
 
-            <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
+            <View style={[styles.metricBox, { padding: 14, backgroundColor: colorScheme.surface }]}>
               <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
                 Current Usage
               </Text>
-              <Text style={[styles.metricValue, { color: colorScheme.onSurface }]}>
+              <Text style={[styles.metricValue, { fontSize: 22, color: colorScheme.onSurface }]}>
                 {state.status.currentConsumptionKw} kW
               </Text>
             </View>
@@ -127,16 +125,39 @@ export const UserHomeScreen: React.FC<UserHomeScreenProps> = ({
         </View>
       ) : null}
 
-      {/* Card Geolocatie & EV Proximity (Cerinta Member 4) */}
-      <EvProximityCard
-        snapshot={state.proximitySnapshot}
-        evApproachingBackendFlag={state.status?.evApproachingHome}
-        isSimulatingRoute={state.isSimulatingRoute}
-        notificationStatus={state.proximityNotification}
-        onSimulateApproaching={onSimulateApproaching}
-        onSimulateLeaving={onSimulateLeaving}
-        onToggleRouteSimulation={onToggleRouteSimulation}
-      />
+      {/* Sumar minimal Hardware (Baterii & Panouri) */}
+      {state.config ? (
+        <View style={[styles.card, { backgroundColor: colorScheme.surfaceVariant }]}>
+          <Text style={[Typography.titleMedium, { color: colorScheme.onSurface, marginBottom: 8 }]}>
+            Hardware Overview
+          </Text>
+          <View style={styles.metricsGrid}>
+            <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
+              <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
+                Batteries
+              </Text>
+              <Text style={[styles.metricValue, { color: colorScheme.onSurface }]}>
+                {state.config.batteries.length}
+              </Text>
+              <Text style={{ fontSize: 11, color: colorScheme.secondary, marginTop: 2 }}>
+                {state.config.batteries.filter((b) => b.status !== 'IDLE').length} active
+              </Text>
+            </View>
+
+            <View style={[styles.metricBox, { backgroundColor: colorScheme.surface }]}>
+              <Text style={[styles.metricLabel, { color: colorScheme.secondary }]}>
+                Solar Panels
+              </Text>
+              <Text style={[styles.metricValue, { color: colorScheme.onSurface }]}>
+                {state.config.solarPanels.length}
+              </Text>
+              <Text style={{ fontSize: 11, color: colorScheme.secondary, marginTop: 2 }}>
+                {state.config.solarPanelCapacityKw} kW total
+              </Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       {/* Metrici Agregate 24h */}
       {state.metrics ? (

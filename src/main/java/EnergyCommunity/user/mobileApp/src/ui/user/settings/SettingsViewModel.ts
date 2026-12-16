@@ -59,14 +59,23 @@ export function useSettingsViewModel(
   }, [loadHardware]);
 
   const onAddBattery = useCallback(
-    async (model: string, capacityKwh: number, maxPowerKw: number) => {
+    async (
+      model: string,
+      capacityKwh: number,
+      maxPowerKw: number,
+      currentChargePercentage: number = 50,
+      status: BatteryStatus = BatteryStatus.IDLE,
+    ) => {
       if (!houseId) return;
       const newUnit: BatteryUnit = {
         model: model.trim() || 'Tesla Powerwall 3',
         capacityKwh: capacityKwh > 0 ? capacityKwh : 13.5,
-        currentChargePercentage: 80,
+        currentChargePercentage:
+          currentChargePercentage >= 0 && currentChargePercentage <= 100
+            ? currentChargePercentage
+            : 50,
         maxPowerKw: maxPowerKw > 0 ? maxPowerKw : 5.0,
-        status: BatteryStatus.IDLE,
+        status,
       };
       const res = await deps.manageHardware.addBattery(houseId, newUnit);
       if (res.ok) {
@@ -102,12 +111,17 @@ export function useSettingsViewModel(
   );
 
   const onAddSolarPanel = useCallback(
-    async (model: string, maxCapacityKw: number, orientation: PanelOrientation) => {
+    async (
+      model: string,
+      maxCapacityKw: number,
+      orientation: PanelOrientation,
+      efficiency: number = 20.0,
+    ) => {
       if (!houseId) return;
       const newPanel: SolarPanelUnit = {
         model: model.trim() || 'SunPower Maxeon 6',
         maxCapacityKw: maxCapacityKw > 0 ? maxCapacityKw : 6.0,
-        efficiency: 22.5,
+        efficiency: efficiency > 0 ? efficiency : 20.0,
         orientation,
       };
       const res = await deps.manageHardware.addSolarPanel(houseId, newPanel);
